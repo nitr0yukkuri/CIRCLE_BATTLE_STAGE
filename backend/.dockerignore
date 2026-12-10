@@ -1,0 +1,15 @@
+# Copy this file to the backend build context as .dockerignore before building.
+.env
+.env.*
+**/.env
+**/.env.*
+.git
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+tests
+*.pem
+*.key
+**/*.pem
+**/*.key

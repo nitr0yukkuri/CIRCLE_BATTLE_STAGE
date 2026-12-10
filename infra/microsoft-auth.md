@@ -26,7 +26,7 @@ Microsoft アカウントで認証できることと ECC の学生であるこ�
 2. 開発・検証・本番で Supabase プロジェクトと認証設定を分ける。各 Supabase プロジェクトの URL と認証コールバック URL を確認する。
 3. 権限のある担当者が Microsoft Entra ID でアプリを登録し、対象の組織アカウントを設定する。Web のリダイレクト URI に、対応する Supabase の `https://<project-ref>.supabase.co/auth/v1/callback` を登録する。実際の URL は Supabase ダッシュボードで確認する。
 4. 各 Supabase プロジェクトの Auth の Azure プロバイダーに、その環境用のアプリケーション ID、シークレット、ECC が確認したテナント URL `https://login.microsoftonline.com/<tenant-id>` を設定する。シークレットをリポジトリや `NEXT_PUBLIC_` 変数に入れない。
-5. Supabase の Site URL とリダイレクト許可先を環境ごとに設定する。アプリがないためパスは未決定。ワイルドカードは必要最小限にし、信頼しない URL に認証後のユーザーを戻さない。
+5. Supabase の Site URL とリダイレクト許可先を環境ごとに設定する。アプリ側のコールバックパスは認証実装時に確定する。ワイルドカードは必要最小限にし、信頼しない URL に認証後のユーザーを戻さない。
 6. フロントエンド実装時に Supabase Auth で `azure` プロバイダーと `email` スコープを指定し、コールバックとセッション処理を実装する。API は利用する Supabase JWT の署名・issuer・audience・有効期限を検証し、利用者の認可をサーバー側で実施する。
 7. 学生判定方法を ECC と確定し、テスト環境で有効な学生・非学生・別テナント・未認証の各ケースを検証する。期限切れ、許可されていないリダイレクト、ログアウトと再ログイン、別チームのデータ取得拒否も確認する。
 

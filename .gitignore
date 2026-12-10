@@ -11,6 +11,7 @@
 # Tool state and build artifacts
 .vercel/
 .supabase/
+.supabase-cli-home/
 supabase/.temp/
 node_modules/
 .next/

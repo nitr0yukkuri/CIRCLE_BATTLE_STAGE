@@ -1,0 +1,1 @@
+-- Optional local-only seed data will be added after the public DTO and auth flow are finalized.

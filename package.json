@@ -1,0 +1,19 @@
+{
+  "name": "circle-battle-stage",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["frontend"],
+  "scripts": {
+    "dev": "npm --workspace frontend run dev",
+    "build": "npm --workspace frontend run build",
+    "typecheck": "npm --workspace frontend run typecheck",
+    "env:local": "node scripts/local-env.mjs",
+    "supabase:start": "node scripts/supabase.mjs start",
+    "supabase:stop": "node scripts/supabase.mjs stop",
+    "api:up": "docker compose up --build -d backend",
+    "api:down": "docker compose down"
+  },
+  "devDependencies": {
+    "supabase": "^2.39.2"
+  }
+}
