@@ -44,4 +44,6 @@ docker run --rm -p 8000:8000 --env-file backend/.env circle-api:local
 5. バックアップの頻度・保存期間・復旧目標を決め、復元テストを実施する。Web Push の端末対応と PDF の日本語表示を実機で確認する。
 6. 未認証の書き込み拒否、別チームの情報取得拒否、同時承認時の定員超過防止、AI 停止時の継続、同一版 PDF と API 契約の整合を受け入れテストする。
 
+Microsoft アカウントを使った ECC 向け認証の具体的な準備は [認証の設定手順](microsoft-auth.md) を参照してください。
+
 参考: [Supabase の環境管理](https://supabase.com/docs/guides/deployment/managing-environments)、[Vercel の環境変数](https://vercel.com/docs/environment-variables)。
