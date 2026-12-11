@@ -1,6 +1,6 @@
-# Spark — CIRCLE_BATTLE_STAGE
+# waku — CIRCLE_BATTLE_STAGE
 
-ECC学生がアイデアを投稿し、共感した仲間とチームを作るWebアプリです。サービス名は Spark です。
+ECC学生がアイデアを投稿し、共感した仲間とチームを作るWebアプリです。サービス名は waku です。
 
 ## 開発環境
 
@@ -24,7 +24,7 @@ API のヘルスチェックは `http://localhost:8000/health`、開発用 OpenA
 
 ## リポジトリ構成
 
-- `frontend/` — Next.js アプリ、Spark 画面、共通 UI、Supabase/TanStack Query クライアント
+- `frontend/` — Next.js アプリ、waku 画面、共通 UI、Supabase/TanStack Query クライアント
 - `backend/` — FastAPI アプリ、設定、API ルート
 - `supabase/` — ローカル Supabase 設定、DB マイグレーション、開発用 seed
 - `infra/` — API コンテナと CI の基盤
@@ -37,5 +37,5 @@ Microsoft Entra ID の ECC 学生認証、外部 AI、Web Push は仕様書で�
 
 - `supabase/migrations/` はプロフィールの匿名・非公開分離、アイデア、タグ、画像メタデータ、いいね、保存、提案の初期スキーマと RLS を定義します。
 - FastAPI は `/health` と空の `/api/ideas/feed` を公開する骨組みです。認証検証と各機能 API は未実装です。
-- フロントは既存の Spark 画面を含み、ログイン・投稿・反応は現在デモ用の画面状態です。永続化は未接続です。
+- フロントは既存の waku 画面を含み、投稿・反応は現在デモ用の画面状態です。永続化は未接続です。
 - チーム、リアルタイムチャット、通知、AI、仕様書 PDF、運営機能は次の実装段階です。

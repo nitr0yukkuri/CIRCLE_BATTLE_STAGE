@@ -39,7 +39,7 @@ function Icon({ name, size = 22, filled = false }: { name: string; size?: number
   return <svg {...common}>{paths[name] ?? paths.spark}</svg>;
 }
 
-function Header({ title = "Spark", onBack, onProfile, right }: { title?: string; onBack?: () => void; onProfile?: () => void; right?: React.ReactNode }) {
+function Header({ title = "waku", onBack, onProfile, right }: { title?: string; onBack?: () => void; onProfile?: () => void; right?: React.ReactNode }) {
   return <header className="topbar">
     {onBack ? <button className="icon-button back-button" aria-label="戻る" onClick={onBack}><Icon name="back" /></button> : null}
     <div className="brand-title">{title}</div>
@@ -216,7 +216,7 @@ export default function App() {
   </nav>;
 
   if (page === "login") return <main className="viewport"><section className="app-shell login-shell">
-    <Header title="Spark" onBack={() => openPage("home")} />
+    <Header title="waku" onBack={() => openPage("home")} />
     <div className="login-content">
       <div className="bubble-mark" aria-label="5つの泡"><i /><i /><i /><i /><i /></div>
       <p className="eyebrow">ECC_IoT部内用アイデアSNS</p>
@@ -237,7 +237,7 @@ export default function App() {
       <span className="team-mark">過</span>
       <div className="team-heading"><b>過去の自分と戦うゲーム</b><button className="team-members-toggle" aria-expanded={showTeamMembers} onClick={() => setShowTeamMembers(value => !value)}>チームメンバー 3人</button></div>
     </header> : <Header
-      title={page === "home" ? "ホーム" : page === "search" ? "検索" : page === "post" ? "アイデアを投稿" : page === "notifications" ? "通知" : page === "groups" ? "グループ" : page === "account" ? "アカウント" : page === "detail" ? "詳細" : page === "userProfile" ? "ユーザー" : "Spark"}
+      title={page === "home" ? "ホーム" : page === "search" ? "検索" : page === "post" ? "アイデアを投稿" : page === "notifications" ? "通知" : page === "groups" ? "グループ" : page === "account" ? "アカウント" : page === "detail" ? "詳細" : page === "userProfile" ? "ユーザー" : "waku"}
       onBack={page === "detail" || page === "account" ? () => openPage("home") : page === "userProfile" ? () => openPage(profileReturnPage) : undefined}
       onProfile={["home", "search", "notifications", "groups"].includes(page) ? () => openPage("account") : undefined}
       right={page === "post" ? <button className="draft-button" onClick={() => notify("下書きを保存しました")}>下書き</button> : null}

@@ -3,7 +3,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "Spark | ECC アイデアSNS",
+  title: "waku | ECC アイデアSNS",
   description: "アイデアへの共感から、仲間と一緒に形にするECC学生向けSNS"
 };
 
