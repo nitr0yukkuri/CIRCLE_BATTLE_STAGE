@@ -173,7 +173,7 @@ export default function App() {
       <span className="team-mark">過</span>
       <div className="team-heading"><b>過去の自分と戦うゲーム</b><button className="team-members-toggle" aria-expanded={showTeamMembers} onClick={() => setShowTeamMembers(value => !value)}>チームメンバー 3人</button></div>
     </header> : <Header
-      title={page === "post" ? "アイデアを投稿" : page === "notifications" ? "通知" : page === "groups" ? "グループ" : page === "account" ? "アカウント" : page === "detail" ? "詳細" : page === "userProfile" ? "ユーザー" : "Spark"}
+      title={page === "home" ? "ホーム" : page === "search" ? "検索" : page === "post" ? "アイデアを投稿" : page === "notifications" ? "通知" : page === "groups" ? "グループ" : page === "account" ? "アカウント" : page === "detail" ? "詳細" : page === "userProfile" ? "ユーザー" : "Spark"}
       onBack={page === "detail" || page === "account" ? () => openPage("home") : page === "userProfile" ? () => openPage(profileReturnPage) : undefined}
       onProfile={["home", "search", "notifications", "groups"].includes(page) ? () => openPage("account") : undefined}
       right={page === "post" ? <button className="draft-button" onClick={() => notify("下書きを保存しました")}>下書き</button> : null}
