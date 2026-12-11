@@ -7,6 +7,7 @@
     "dev": "npm --workspace frontend run dev",
     "build": "npm --workspace frontend run build",
     "typecheck": "npm --workspace frontend run typecheck",
+    "test:idea-rls": "node scripts/test-idea-rls.mjs",
     "env:local": "node scripts/local-env.mjs",
     "supabase:start": "node scripts/supabase.mjs start",
     "supabase:stop": "node scripts/supabase.mjs stop",
@@ -14,6 +15,7 @@
     "api:down": "docker compose down"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "supabase": "^2.39.2"
   }
 }
