@@ -1,6 +1,6 @@
 # インフラ基盤
 
-このリポジトリには `frontend/` の Next.js アプリ、`backend/` の FastAPI 基盤、`supabase/` のローカル設定と初期マイグレーションがあります。ローカル起動手順はルートの [README](../README.md) を参照してください。ホスティング先の本番環境、ECC Microsoft 認証、外部 API キーは未設定です。
+このリポジトリには `frontend/` の Next.js アプリ、`backend/` の FastAPI 基盤、`supabase/` のローカル設定と初期マイグレーションがあります。ローカル起動手順はルートの [README](../README.md) を参照してください。Vercel と Supabase の Preview 環境を接続し、Microsoft 認証基盤を単体検証済みです。アプリ上の認証機能、本番向け接続、外部 API キーは未設定です。
 
 ## 想定構成と環境
 
