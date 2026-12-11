@@ -61,6 +61,7 @@ button { color: inherit; cursor: pointer; }
 .metric-button.saved svg, .detail-stats .saved svg { fill: currentColor; stroke: currentColor; }
 .primary-button { border: 0; border-radius: 999px; min-height: 42px; padding: 0 18px; display: inline-flex; justify-content: center; align-items: center; gap: 9px; background: #171719; color: white; font-size: 13px; font-weight: 650; box-shadow: 0 4px 10px #00000012; transition: transform .15s ease, background .15s ease; }
 .primary-button:hover { background: #333438; transform: translateY(-1px); }
+.card-join { width: 100%; min-height: 35px; font-size: 12px; }
 .quiet-link { display: flex; gap: 8px; align-items: center; margin: 15px auto 0; border: 0; background: transparent; color: #686d75; font-size: 12px; }
 .quiet-link span { font-size: 17px; }
 .search-box { min-height: 44px; padding: 0 7px 0 13px; display: flex; align-items: center; gap: 9px; border: 1px solid #e6e7e9; border-radius: 99px; background: #f8f8f9; }
@@ -299,7 +300,7 @@ button { color: inherit; cursor: pointer; }
 .detail-composer input { height: 40px; border: 0; background: #f3f4f6; }
 .detail-composer .round-send { width: 38px; height: 38px; }
 .filter-button { display: none; }
-.detail-join.invite-sent, .detail-join.invite-sent:hover, .detail-join:disabled { background: #e5e7ea; color: #737780; box-shadow: none; cursor: not-allowed; transform: none; }
+.card-join.invite-sent, .card-join.invite-sent:hover, .detail-join.invite-sent, .detail-join.invite-sent:hover, .card-join:disabled, .detail-join:disabled { background: #e5e7ea; color: #737780; box-shadow: none; cursor: not-allowed; transform: none; }
 .team-members-toggle { width: fit-content; border: 0; padding: 0; background: transparent; color: #7b7f86; text-align: left; font-size: 9px; line-height: 1.2; }
 .team-members-toggle:hover { color: #3048a4; text-decoration: underline; text-underline-offset: 2px; }
 .team-members-popover { position: absolute; z-index: 8; top: 58px; left: 57px; display: flex; gap: 8px; padding: 11px 13px; border: 1px solid #e4e6e9; border-radius: 14px; background: white; box-shadow: 0 8px 24px #18203318; }
