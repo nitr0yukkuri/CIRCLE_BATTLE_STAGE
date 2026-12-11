@@ -54,7 +54,7 @@ function Avatar({ label = "", image = false, size = "medium" }: { label?: string
   return <span className={`avatar avatar-${size}`}>{image ? <img src="/assets/787e321e6fc6f684.png" alt="" /> : label || <span className="avatar-dot" />}</span>;
 }
 
-function FeedCard({ idea, onOpen, onJoin, liked, saved, inviteSent, onLike, onSave }: { idea: Idea; onOpen: () => void; onJoin: () => void; liked: boolean; saved: boolean; inviteSent: boolean; onLike: () => void; onSave: () => void }) {
+function FeedCard({ idea, onOpen, liked, saved, onLike, onSave }: { idea: Idea; onOpen: () => void; liked: boolean; saved: boolean; onLike: () => void; onSave: () => void }) {
   return <article className="idea-card" tabIndex={0} aria-label={`${idea.title} の詳細を開く`} onClick={onOpen} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onOpen(); } }}>
     <div className="idea-meta"><Avatar image size="small" /><span className="anonymous-name">匿名ユーザー</span><span className="idea-time">{idea.time}</span><span className="status-badge">• {idea.status}</span></div>
     <button className="card-title-button" onClick={event => { event.stopPropagation(); onOpen(); }}><h2>{idea.title}</h2></button>
@@ -65,7 +65,6 @@ function FeedCard({ idea, onOpen, onJoin, liked, saved, inviteSent, onLike, onSa
       <button className={`metric-button ${liked ? "liked" : ""}`} onClick={event => { event.stopPropagation(); onLike(); }} aria-label="いいね" aria-pressed={liked}><Icon name="heart" size={17} filled={liked} />{idea.likes + (liked ? 1 : 0)}</button>
       <button className={`metric-button ${saved ? "saved" : ""}`} onClick={event => { event.stopPropagation(); onSave(); }} aria-label="保存" aria-pressed={saved}><Icon name="bookmark" size={16} filled={saved} />{saved ? "保存済み" : "保存"}</button>
     </div>
-    <button className={`primary-button card-join ${inviteSent ? "invite-sent" : ""}`} disabled={inviteSent} onClick={event => { event.stopPropagation(); onJoin(); }}>{inviteSent ? "招待を送信しました" : "一緒に作りたい"}</button>
   </article>;
 }
 
@@ -184,7 +183,7 @@ export default function App() {
     <div className={`screen-scroll ${bottomHidden ? "scroll-chat" : ""} ${page === "detail" ? "scroll-detail" : ""} ${page === "account" ? "scroll-account" : ""} ${page === "userProfile" ? "scroll-profile" : ""}`} key={page}>
       {page === "home" && <>
         <Tabs className="home-tabs" items={["おすすめ", "新着"]} selected={homeTab} onSelect={setHomeTab} />
-        <div className="feed-list">{visibleIdeas.map(idea => <FeedCard key={idea.id} idea={idea} onOpen={() => openIdea(idea)} onJoin={() => sendInvite(idea)} inviteSent={sentInviteIds.includes(idea.id)} liked={likedIds.includes(idea.id)} saved={savedIds.includes(idea.id)} onLike={() => toggleLike(idea.id)} onSave={() => { toggleSave(idea.id); notify(savedIds.includes(idea.id) ? "保存を解除しました" : "保存しました"); }} />)}</div>
+        <div className="feed-list">{visibleIdeas.map(idea => <FeedCard key={idea.id} idea={idea} onOpen={() => openIdea(idea)} liked={likedIds.includes(idea.id)} saved={savedIds.includes(idea.id)} onLike={() => toggleLike(idea.id)} onSave={() => { toggleSave(idea.id); notify(savedIds.includes(idea.id) ? "保存を解除しました" : "保存しました"); }} />)}</div>
         <button className="quiet-link" onClick={() => openPage("search")}>アイデアをもっと見る <span>→</span></button>
       </>}
 
@@ -192,7 +191,7 @@ export default function App() {
         <div className="search-box"><Icon name="search" size={19} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="アイデアを検索" aria-label="アイデアを検索" />{query && <button className="clear-button" onClick={() => setQuery("")} aria-label="検索をクリア"><Icon name="close" size={16} /></button>}</div>
         <div className="chips-row">{["募集中", "IoT", "ゲーム", "Web"].map((tag, i) => { const selected = i === 0 ? false : selectedTags.includes(tag); return <button key={tag} className={`filter-chip ${selected ? "chip-selected" : ""}`} onClick={() => i === 0 ? notify("募集中のアイデアを表示中") : toggle(tag, selectedTags, setSelectedTags)}>{tag}</button>; })}</div>
         <div className="result-row"><span>検索結果 <b>{visibleIdeas.length}</b>件</span><button onClick={() => notify("おすすめ順で表示中")}>おすすめ順 <span>⌄</span></button></div>
-        <div className="feed-list search-results">{visibleIdeas.map(idea => <FeedCard key={idea.id} idea={idea} onOpen={() => openIdea(idea)} onJoin={() => sendInvite(idea)} inviteSent={sentInviteIds.includes(idea.id)} liked={likedIds.includes(idea.id)} saved={savedIds.includes(idea.id)} onLike={() => toggleLike(idea.id)} onSave={() => toggleSave(idea.id)} />)}{!visibleIdeas.length && <div className="empty-state"><span>⌕</span><b>アイデアが見つかりません</b><p>検索語やタグを変えてみてください。</p></div>}</div>
+        <div className="feed-list search-results">{visibleIdeas.map(idea => <FeedCard key={idea.id} idea={idea} onOpen={() => openIdea(idea)} liked={likedIds.includes(idea.id)} saved={savedIds.includes(idea.id)} onLike={() => toggleLike(idea.id)} onSave={() => toggleSave(idea.id)} />)}{!visibleIdeas.length && <div className="empty-state"><span>⌕</span><b>アイデアが見つかりません</b><p>検索語やタグを変えてみてください。</p></div>}</div>
       </>}
 
       {page === "post" && <form className="post-form" onSubmit={postIdea}>
@@ -234,7 +233,7 @@ export default function App() {
           <h1>{activeIdea.title}</h1><p className="detail-description">{activeIdea.description}</p>
           <div className="tag-row">{activeIdea.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>
           <div className="detail-stats"><span><Icon name="chat" size={16} /> {ideaReplies.length}</span><button className={likedIds.includes(activeIdea.id) ? "liked" : ""} aria-label="いいね" aria-pressed={likedIds.includes(activeIdea.id)} onClick={() => toggleLike(activeIdea.id)}><Icon name="heart" size={17} filled={likedIds.includes(activeIdea.id)} /> {activeIdea.likes + (likedIds.includes(activeIdea.id) ? 1 : 0)}</button><button className={savedIds.includes(activeIdea.id) ? "saved" : ""} aria-label="保存" aria-pressed={savedIds.includes(activeIdea.id)} onClick={() => toggleSave(activeIdea.id)}><Icon name="bookmark" size={16} filled={savedIds.includes(activeIdea.id)} /> {savedIds.includes(activeIdea.id) ? "保存済み" : "保存"}</button></div>
-          <button className="primary-button detail-join" onClick={() => openPage("talk")}>一緒に作りたい</button>
+          <button className={`primary-button detail-join ${sentInviteIds.includes(activeIdea.id) ? "invite-sent" : ""}`} disabled={sentInviteIds.includes(activeIdea.id)} onClick={() => sendInvite(activeIdea)}>{sentInviteIds.includes(activeIdea.id) ? "招待を送信しました" : "一緒に作りたい"}</button>
         </article>
         <div className="reply-heading"><h2>アイデアへの返信</h2><span>{ideaReplies.length}件</span></div>
         <div className="reply-list">
