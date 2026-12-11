@@ -154,7 +154,7 @@ export default function App() {
     if (!supabase) { setPage("login"); return; }
     setAuthPending(true);
     try {
-      const { error } = await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) { notify("ログアウトできませんでした"); return; }
       setIsAuthenticated(false); setAuthError(""); setPage("login");
     } catch {

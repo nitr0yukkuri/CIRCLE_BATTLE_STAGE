@@ -8,7 +8,7 @@
 
 - Vercel の `circle-battle-stage` は Next.js、ルートディレクトリ `frontend` で設定済み。検証用 Supabase の公開 URL と公開キーを Preview と Production に設定しています。公開サイトでの認証確認のための一時的な共有であり、実運用前に本番用プロジェクトへ分離してください。
 - Supabase の `circle-spark-preview` は東京リージョンの Free プランです。Azure プロバイダーは ECC の単一テナントを対象に有効化しています。Supabase プロジェクト内の `main` はそのプロジェクトの本番ブランチですが、Vercel の Production には接続していません。
-- Supabase Auth の Site URL は `http://localhost:3000` です。公開サイトの `https://circle-battle-stage.vercel.app/auth/callback` を Redirect URL に追加しています。プレビューやローカルでログインを試す場合は、利用する環境の正確なコールバック URL も追加してください。
+- Supabase Auth の Site URL は `http://localhost:3000` です。公開サイトの `https://circle-battle-stage.vercel.app/auth/callback` と認証連携 PR のプレビュー用コールバックを Redirect URL に追加しています。別のプレビューやローカルでログインを試す場合は、利用する環境の正確なコールバック URL も追加してください。
 - Entra のシークレットは 2026-12-11 に 180 日の期限で作成しました。管理画面で実際の期限を確認し、期限前にローテーションしてください。値はリポジトリに記録しません。
 - Vercel 連携は公開キーに加え、service role キーや DB 接続情報も Preview に設定します。プレビューのビルドに権限の強い情報が渡るため、実データ投入前に Preview で実行できるコードの制限と必要な変数の範囲を見直してください。
 
