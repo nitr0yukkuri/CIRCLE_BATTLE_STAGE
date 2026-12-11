@@ -225,6 +225,7 @@ button { color: inherit; cursor: pointer; }
 .login-copy { margin: 12px 0 22px; color: #777b83; font-size: 12px; line-height: 1.7; }
 .login-content .field-label { margin-bottom: 7px; }
 .login-content .text-input { margin-bottom: 12px; }
+.auth-error { color: #b42318; font-size: 12px; line-height: 1.5; margin: 10px 0 0; }
 .microsoft-button { width: 100%; min-height: 48px; position: relative; }
 .microsoft-mark { position: absolute; left: 15px; width: 16px; height: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
 .microsoft-mark i:nth-child(1) { background: #f35325; }.microsoft-mark i:nth-child(2) { background: #81bc06; }.microsoft-mark i:nth-child(3) { background: #05a6f0; }.microsoft-mark i:nth-child(4) { background: #ffba08; }

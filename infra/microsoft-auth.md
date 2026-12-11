@@ -2,13 +2,13 @@
 
 状態: **プレビュー用の認証基盤を設定・単体検証済み**（2026-12-11）。ECC テナントの Entra アプリを登録し、プレビュー用 Supabase の Azure プロバイダーに接続しました。ECC アカウントを使い、一時的なローカルコールバックで OAuth と Supabase のセッション発行を確認しています。
 
-この確認はアプリ画面のログイン機能や学生判定を検証したものではありません。フロントの Microsoft ログインボタンはまだデモで、API の認証・認可も未実装です。本番向けの認証設定と公開可否は未確定です。
+この単体確認はアプリ画面のログイン機能や学生判定を検証したものではありません。アプリの Microsoft ログイン連携は追加しましたが、API の認証・認可と学生判定は未実装です。本番向けの認証設定と公開可否は未確定です。
 
 ## プレビュー環境の現在値
 
-- Vercel の `circle-battle-stage` は Next.js、ルートディレクトリ `frontend` で設定済み。Supabase の公開 URL と公開キーは Vercel の Preview に設定しています。
+- Vercel の `circle-battle-stage` は Next.js、ルートディレクトリ `frontend` で設定済み。検証用 Supabase の公開 URL と公開キーを Preview と Production に設定しています。公開サイトでの認証確認のための一時的な共有であり、実運用前に本番用プロジェクトへ分離してください。
 - Supabase の `circle-spark-preview` は東京リージョンの Free プランです。Azure プロバイダーは ECC の単一テナントを対象に有効化しています。Supabase プロジェクト内の `main` はそのプロジェクトの本番ブランチですが、Vercel の Production には接続していません。
-- Supabase Auth の Site URL は `http://localhost:3000`、追加の Redirect URL は未設定です。今回の単体検証ではこのローカル戻り先を使用しました。Vercel 上の OAuth コールバックを使う前に、実装した正確な HTTPS URL を許可リストに追加してください。
+- Supabase Auth の Site URL は `http://localhost:3000` です。公開サイトの `https://circle-battle-stage.vercel.app/auth/callback` と認証連携 PR のプレビュー用コールバックを Redirect URL に追加しています。別のプレビューやローカルでログインを試す場合は、利用する環境の正確なコールバック URL も追加してください。
 - Entra のシークレットは 2026-12-11 に 180 日の期限で作成しました。管理画面で実際の期限を確認し、期限前にローテーションしてください。値はリポジトリに記録しません。
 - Vercel 連携は公開キーに加え、service role キーや DB 接続情報も Preview に設定します。プレビューのビルドに権限の強い情報が渡るため、実データ投入前に Preview で実行できるコードの制限と必要な変数の範囲を見直してください。
 

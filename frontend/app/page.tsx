@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Page = "home" | "search" | "post" | "notifications" | "groups" | "account" | "detail" | "talk" | "summary" | "userProfile" | "login";
 type Idea = { id: number; title: string; description: string; tags: string[]; likes: number; replies: number; status: string; time: string };
@@ -71,6 +72,11 @@ function FeedCard({ idea, onOpen, onJoin, liked, saved, inviteSent, onLike, onSa
 
 export default function App() {
   const [page, setPage] = useState<Page>("home");
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [authPending, setAuthPending] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [schoolEmail, setSchoolEmail] = useState("");
   const [ideas, setIdeas] = useState(startingIdeas);
   const [selectedIdeaId, setSelectedIdeaId] = useState(startingIdeas[0].id);
   const [ideaReplies, setIdeaReplies] = useState<IdeaReply[]>([
@@ -100,6 +106,63 @@ export default function App() {
   const [uploadedImage, setUploadedImage] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const activeIdea = ideas.find(idea => idea.id === selectedIdeaId) ?? ideas[0];
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { setAuthReady(true); return; }
+
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) { setIsAuthenticated(Boolean(session?.user)); setAuthReady(true); }
+    });
+    void supabase.auth.getUser().then(({ data }) => {
+      if (active) { setIsAuthenticated(Boolean(data.user)); setAuthReady(true); }
+    }).catch(() => { if (active) setAuthReady(true); });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get("auth");
+    if (result === "error") { setAuthError("ログインできませんでした。もう一度お試しください。"); setPage("login"); }
+    if (result === "success") setPage("account");
+    if (result) { url.searchParams.delete("auth"); window.history.replaceState(null, "", url.pathname + url.search + url.hash); }
+  }, []);
+
+  async function signInWithMicrosoft() {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { setAuthError("ログインの準備ができていません。時間をおいてお試しください。"); return; }
+    setAuthError(""); setAuthPending(true);
+    try {
+      const email = schoolEmail.trim();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "azure",
+        options: {
+          scopes: "email",
+          redirectTo: `${window.location.origin}/auth/callback`,
+          ...(email ? { queryParams: { login_hint: email } } : {}),
+        },
+      });
+      if (error) { setAuthError("ログインを開始できませんでした。もう一度お試しください。"); setAuthPending(false); }
+    } catch {
+      setAuthError("ログインを開始できませんでした。通信状況を確認してください。"); setAuthPending(false);
+    }
+  }
+
+  async function signOut() {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { setPage("login"); return; }
+    setAuthPending(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) { notify("ログアウトできませんでした"); return; }
+      setIsAuthenticated(false); setAuthError(""); setPage("login");
+    } catch {
+      notify("ログアウトできませんでした");
+    } finally {
+      setAuthPending(false);
+    }
+  }
 
   const notify = (message: string) => {
     setToast(message);
@@ -160,8 +223,9 @@ export default function App() {
       <h1>アイデアを、<br />一緒につくろう。</h1>
       <p className="login-copy">学校のメールアドレスでログインしてください</p>
       <label className="field-label" htmlFor="school-email">学校のメールアドレス</label>
-      <input id="school-email" className="text-input" type="email" placeholder="name@ecc.ac.jp" />
-      <button className="primary-button microsoft-button" onClick={() => notify("Microsoftログインはバックエンド未接続です")}><span className="microsoft-mark"><i /><i /><i /><i /></span>Microsoftアカウントでログイン</button>
+      <input id="school-email" className="text-input" type="email" placeholder="name@ecc.ac.jp" value={schoolEmail} onChange={event => setSchoolEmail(event.target.value)} />
+      <button className="primary-button microsoft-button" disabled={authPending} onClick={signInWithMicrosoft}><span className="microsoft-mark"><i /><i /><i /><i /></span>{authPending ? "接続中…" : "Microsoftアカウントでログイン"}</button>
+      {authError && <p className="auth-error" role="alert">{authError}</p>}
       <button className="text-link" onClick={() => openPage("home")}>ログインせずにデモを見る</button>
     </div>
   </section></main>;
@@ -221,9 +285,9 @@ export default function App() {
       </>}
 
       {page === "account" && <>
-        <div className="account-profile"><div className="account-avatar">匿</div><div><h2>匿名ユーザー</h2><p>アカウント情報はログイン後に表示されます</p></div></div>
+        <div className="account-profile"><div className="account-avatar">匿</div><div><h2>匿名ユーザー</h2><p>{!authReady ? "ログイン状態を確認しています" : isAuthenticated ? "Microsoft アカウントでログイン中" : "アカウント情報はログイン後に表示されます"}</p></div></div>
         <div className="skill-section"><h2>得意分野</h2>{["フロントエンド", "バックエンド", "インフラ"].map(item => <label className="skill-option" key={item}><input type="radio" name="skill" value={item} checked={skill === item} onChange={() => setSkill(item)} /><span>{item}</span></label>)}</div>
-        <button className="logout-button" onClick={() => openPage("login")}>ログアウト</button>
+        <button className="logout-button" disabled={!authReady || authPending} onClick={() => { if (isAuthenticated) void signOut(); else { setAuthError(""); openPage("login"); } }}>{isAuthenticated ? "ログアウト" : "ログイン"}</button>
       </>}
 
       {page === "userProfile" && <div className="anonymous-profile"><Avatar label={activeProfileName === "あなた" ? "康" : "匿"} size="large"/><div className="anonymous-profile-copy"><span className="anonymous-label">匿名プロフィール</span><h1>{activeProfileName}</h1><p>参加しているアイデアやプロフィール情報は匿名で表示されています。</p></div><div className="anonymous-profile-section"><b>参加しているチーム</b><span>過去の自分と戦うゲーム</span></div></div>}
