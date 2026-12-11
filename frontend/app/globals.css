@@ -318,3 +318,15 @@ button { color: inherit; cursor: pointer; }
 .anonymous-profile-section b { font-size: 11px; }
 .anonymous-profile-section span { color: #6b7078; font-size: 11px; }
 
+.avatar-anonymous { border: 1px solid #ffffffcc; }
+.avatar-tone-0 { background: #ece9ff; color: #5b4db1; }
+.avatar-tone-1 { background: #e0f4ed; color: #27856b; }
+.avatar-tone-2 { background: #fff0dc; color: #a96616; }
+.avatar-tone-3 { background: #e3efff; color: #376db7; }
+.avatar-tone-4 { background: #fbe8ef; color: #b24d72; }
+.team-member .avatar.avatar-anonymous { background: inherit; color: inherit; }
+.collection-page { display: grid; gap: 8px; }
+.collection-note { margin: 0 2px 4px; color: #777b83; font-size: 11px; }
+.collection-action { min-height: 38px; margin-top: 8px; font-size: 11px; }
+.cancel-invite-button { display: block; margin: 8px auto 0; padding: 6px 10px; border: 0; background: transparent; color: #777b83; font-size: 10px; text-decoration: underline; text-underline-offset: 3px; }
+
