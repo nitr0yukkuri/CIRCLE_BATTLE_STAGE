@@ -79,7 +79,6 @@ export default function App() {
     { name: "匿名ユーザー", message: "おもしろそう！FPSならやる", time: "12:08" }
   ]);
   const [homeTab, setHomeTab] = useState("おすすめ");
-  const [notificationTab, setNotificationTab] = useState("全て");
   const [query, setQuery] = useState("");
   const [groupQuery, setGroupQuery] = useState("");
   const [skill, setSkill] = useState("バックエンド");
@@ -149,7 +148,7 @@ export default function App() {
 
   const nav = <nav className="bottom-nav" aria-label="メインメニュー">
     {([ ["home", "ホーム", "home"], ["search", "検索", "search"], ["post", "投稿", "plus"], ["notifications", "通知", "bell"], ["groups", "グループ", "group"] ] as [Page, string, string][]).map(([target, label, icon]) =>
-      <button key={target} className={`nav-item ${page === target ? "nav-active" : ""}`} onClick={() => openPage(target)} aria-label={label} aria-current={page === target ? "page" : undefined}><Icon name={icon} size={22} /></button>
+      <button key={target} className={`nav-item ${page === target ? "nav-active" : ""}`} onClick={() => openPage(target)} aria-label={label} aria-current={page === target ? "page" : undefined}><Icon name={icon} size={21} /><span className="nav-label">{label}</span></button>
     )}
   </nav>;
 
@@ -184,7 +183,7 @@ export default function App() {
 
     <div className={`screen-scroll ${bottomHidden ? "scroll-chat" : ""} ${page === "detail" ? "scroll-detail" : ""} ${page === "account" ? "scroll-account" : ""} ${page === "userProfile" ? "scroll-profile" : ""}`} key={page}>
       {page === "home" && <>
-        <Tabs items={["おすすめ", "新着"]} selected={homeTab} onSelect={setHomeTab} />
+        <Tabs className="home-tabs" items={["おすすめ", "新着"]} selected={homeTab} onSelect={setHomeTab} />
         <div className="feed-list">{visibleIdeas.map(idea => <FeedCard key={idea.id} idea={idea} onOpen={() => openIdea(idea)} onJoin={() => sendInvite(idea)} inviteSent={sentInviteIds.includes(idea.id)} liked={likedIds.includes(idea.id)} saved={savedIds.includes(idea.id)} onLike={() => toggleLike(idea.id)} onSave={() => { toggleSave(idea.id); notify(savedIds.includes(idea.id) ? "保存を解除しました" : "保存しました"); }} />)}</div>
         <button className="quiet-link" onClick={() => openPage("search")}>アイデアをもっと見る <span>→</span></button>
       </>}
@@ -207,19 +206,12 @@ export default function App() {
       </form>}
 
       {page === "notifications" && <>
-        <Tabs className="notification-tabs" items={["全て", "招待"]} selected={notificationTab} onSelect={value => { setNotificationTab(value); }} />
         <div className="notification-list">
-          {notificationTab === "全て" && <>
-            <div className="notification-date">今日</div>
-            <NotificationCard avatar="裕" title="過去の自分と戦うゲーム" message="「FPSならやる」と返信がありました" time="10分前" onOpen={() => openPage("detail")} />
-            <NotificationCard avatar="美" title="過去の自分と戦うゲーム" message="「おもしろそう！」と返信がありました" time="1時間前" onOpen={() => openPage("detail")} />
-            <NotificationCard avatar="AI" title="AIで勉強を続けるアプリ" message="フロントやりませんか？" time="昨日" onOpen={() => openPage("notifications")} />
-          </>}
-          <div className="notification-date">参加リクエスト</div>
-          {(notificationTab === "全て" || notificationTab === "招待") && <>
-            <InviteCard name="匿名ユーザー" project="過去の自分と戦うゲーム" message="一緒に作りたい" state={responded["invite-1"]} onRespond={value => { setResponded(old => ({ ...old, "invite-1": value })); notify(value === "accepted" ? "参加リクエストを承認しました" : "リクエストを見送りました"); }} onOpen={() => openAnonymousProfile()} />
-            <InviteCard name="匿名ユーザー" project="AIで勉強を続けるアプリ" message="フロントやりませんか？" state={responded["invite-2"]} onRespond={value => { setResponded(old => ({ ...old, "invite-2": value })); notify(value === "accepted" ? "参加リクエストを承認しました" : "リクエストを見送りました"); }} onOpen={() => openAnonymousProfile()} />
-          </>}
+          <NotificationCard avatar="裕" title="過去の自分と戦うゲーム" message="「FPSならやる」と返信がありました" time="10分前" onOpen={() => openPage("detail")} />
+          <InviteCard name="匿名ユーザー" project="過去の自分と戦うゲーム" message="一緒に作りたい" state={responded["invite-1"]} onRespond={value => { setResponded(old => ({ ...old, "invite-1": value })); notify(value === "accepted" ? "参加リクエストを承認しました" : "リクエストを見送りました"); }} onOpen={() => openAnonymousProfile()} />
+          <NotificationCard avatar="美" title="過去の自分と戦うゲーム" message="「おもしろそう！」と返信がありました" time="1時間前" onOpen={() => openPage("detail")} />
+          <InviteCard name="匿名ユーザー" project="AIで勉強を続けるアプリ" message="フロントやりませんか？" state={responded["invite-2"]} onRespond={value => { setResponded(old => ({ ...old, "invite-2": value })); notify(value === "accepted" ? "参加リクエストを承認しました" : "リクエストを見送りました"); }} onOpen={() => openAnonymousProfile()} />
+          <NotificationCard avatar="AI" title="AIで勉強を続けるアプリ" message="フロントやりませんか？" time="昨日" onOpen={() => openPage("notifications")} />
         </div>
       </>}
 

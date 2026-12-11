@@ -247,8 +247,16 @@ button { color: inherit; cursor: pointer; }
 .tag-row { margin-top: 7px; }
 .idea-actions { gap: 15px; margin-top: 4px; }
 .status-badge { background: #e5f8eb; border-color: #d4f1dd; color: #278c5f; }
-.bottom-nav { height: 70px; padding: 0 18px 7px; background: white; }
-.nav-item { width: 44px; height: 48px; }
+.bottom-nav { height: 70px; padding: 0 12px 6px; gap: 6px; background: white; }
+.nav-item { width: auto; height: 54px; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 3px; border-radius: 14px; color: #747982; transition: background .15s ease, color .15s ease; }
+.nav-item:hover:not(.nav-active) { background: #f2f3f5; color: #292b30; }
+.nav-item.nav-active { background: #171719; color: white; box-shadow: 0 3px 9px #0000001c; }
+.nav-label { font-size: 9px; line-height: 1; font-weight: 600; white-space: nowrap; }
+.screen-scroll > .tabs.home-tabs { height: 44px; margin: 0 0 12px; padding: 4px; gap: 4px; border: 1px solid #e5e7eb; border-radius: 15px; background: white; box-shadow: 0 2px 8px #15213a08; }
+.tabs.home-tabs .tab { min-width: 0; flex: 1; padding: 0 8px; border-radius: 10px; }
+.tabs.home-tabs .tab.is-selected { background: #171719; color: white; }
+.tabs.home-tabs .tab.is-selected::after { display: none; }
+.tabs.home-tabs .tab:not(.is-selected):hover { background: #f2f3f5; }
 .notification-list { padding-top: 4px; }
 .notification-card { gap: 12px; min-height: 73px; padding: 12px 2px; border-bottom-color: #e7e8eb; background: transparent; }
 .notification-type-icon { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: #edf0fc; color: #34499d; }
@@ -310,26 +318,3 @@ button { color: inherit; cursor: pointer; }
 .anonymous-profile-section b { font-size: 11px; }
 .anonymous-profile-section span { color: #6b7078; font-size: 11px; }
 
-/* Rounded filter surface used by the notifications screen. */
-.screen-scroll > .tabs.notification-tabs {
-  height: 44px;
-  margin: 0 0 12px;
-  padding: 0 12px;
-  gap: 28px;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 2px 8px #15213a08;
-}
-.tabs.notification-tabs .tab {
-  min-width: 56px;
-  height: 100%;
-  padding: 0 7px;
-}
-.tabs.notification-tabs .tab.is-selected::after {
-  right: 2px;
-  bottom: 4px;
-  left: 2px;
-  height: 2px;
-  border-radius: 2px;
-}
