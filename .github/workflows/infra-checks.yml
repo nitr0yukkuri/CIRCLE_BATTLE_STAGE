@@ -1,0 +1,66 @@
+name: Infrastructure checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  idea-rls-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:idea-rls
+
+  container-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check environment files are ignored
+        run: |
+          for file in .env .env.local .env.production backend/.env backend/.env.production; do
+            git check-ignore -q --no-index "$file" || { echo "$file is not ignored"; exit 1; }
+          done
+          if git check-ignore -q --no-index .env.example; then
+            echo '.env.example must remain trackable'
+            exit 1
+          fi
+      - name: Prepare temporary ASGI fixture
+        run: |
+          mkdir -p /tmp/infra-fixture
+          cp infra/backend/dockerignore.example /tmp/infra-fixture/.dockerignore
+          mkdir -p /tmp/infra-fixture/nested
+          touch /tmp/infra-fixture/.env.local /tmp/infra-fixture/nested/.env.production /tmp/infra-fixture/nested/private.key
+          printf 'uvicorn==0.34.2\n' > /tmp/infra-fixture/requirements.txt
+          cat > /tmp/infra-fixture/fixture.py <<'PY'
+          async def app(scope, receive, send):
+              assert scope['type'] == 'http'
+              await send({'type': 'http.response.start', 'status': 200, 'headers': []})
+              await send({'type': 'http.response.body', 'body': b'ok'})
+          PY
+      - name: Build and exercise the template
+        run: |
+          docker build -f infra/backend/Dockerfile -t infra-smoke /tmp/infra-fixture
+          docker run -d --name infra-smoke -e ASGI_APP=fixture:app -e PORT=8765 -p 127.0.0.1:8765:8765 infra-smoke
+          trap 'docker logs infra-smoke; docker rm -f infra-smoke' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8765/ | grep -qx ok; then
+              test "$(docker exec infra-smoke id -u)" != 0
+              docker exec infra-smoke sh -c 'test ! -e /app/.env.local && test ! -e /app/nested/.env.production && test ! -e /app/nested/private.key'
+              exit 0
+            fi
+            sleep 1
+          done
+          echo 'Container did not respond'
+          exit 1
