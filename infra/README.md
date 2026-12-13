@@ -27,6 +27,18 @@ npm run api:up
 
 `npm run api:down` で API コンテナを停止します。コンテナにはルートの無視対象 `.env` から環境変数を渡します。PDF 出力用の Playwright ブラウザーと日本語フォントはまだ含まれません。PDF 機能を実装する段階で必要なブラウザーとフォントを追加し、日本語表示を確認してください。
 
+## API 共通基盤
+
+- `backend/app/core/config.py` が `.env` と環境変数を読み込みます。`APP_ENV` は `development`、`test`、`production`、ログレベルは `LOG_LEVEL` で指定します。
+- `DATABASE_URL` が設定されている場合、FastAPI 起動時に psycopg connection pool を開き、終了時に閉じます。DB を使うルートは `get_db_connection` を依存関数として利用します。未設定時は API 自体は起動しますが、DB 接続依存の処理は 503 を返します。
+- API エラーは `{"error":{"code":"...","message":"..."}}` 形式です。入力検証エラーは `details` にフィールド位置と理由を含めます。予期しないエラーの詳細はレスポンスに含めません。
+- リクエストログにはメソッド、パス、ステータス、処理時間、request ID を記録します。Authorization ヘッダーや本文はログに出しません。`X-Request-ID` は検証して応答ヘッダーにも返します。
+- ページネーションの共通型は `app/core/pagination.py` にあります。`limit` は1〜100、既定値20、`cursor` は最大512文字です。カーソル内容と並び順は各一覧 API で定義します。
+
+## DB マイグレーション
+
+Supabase CLI が `supabase/migrations/` の SQL を管理します。新しい変更は既存 migration を書き換えず、リポジトリルートから `npx supabase migration new <説明>` で新規ファイルを作成し、SQL を追加します。ローカル Supabase 起動時に未適用分が適用され、適用一覧は `npx supabase migration list --local` で確認します。既存データを消す `db reset` はローカル DB を初期化する操作なので、通常の適用確認には使いません。
+
 ## CI とリリース
 
 `.github/workflows/infra-checks.yml` は PR、main への push、手動実行で環境ファイルの除外と、仮の ASGI アプリを使ったコンテナのビルド・起動・非 root 実行を確認します。実際の FastAPI API、フロントのビルド、マイグレーション検証は CI にまだ追加していません。この CI はデプロイや DB 更新をしません。
