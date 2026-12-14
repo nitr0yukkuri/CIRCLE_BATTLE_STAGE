@@ -9,6 +9,7 @@ from app.api.routes.ideas import IdeaCard, IdeaPage, _IDEA_SELECT, _load_one, ge
 from app.core.auth import AuthenticatedUser, get_current_user, get_optional_current_user
 from app.core.database import get_authenticated_db_connection, get_optional_db_connection
 from app.core.pagination import decode_cursor, encode_cursor
+from app.services.notifications import enqueue_notification
 
 router = APIRouter(tags=["social"])
 
@@ -85,7 +86,7 @@ def _require_proposal_access(connection: Connection, proposal_id: UUID, user_id:
     row = connection.execute(
         """
         select p.id,p.idea_id,p.author_id,p.body,p.adopted_at,p.created_at,p.updated_at,
-               i.author_id as idea_author_id,i.status as idea_status,i.visibility,i.deleted_at,
+               i.author_id as idea_author_id,i.title as idea_title,i.status as idea_status,i.visibility,i.deleted_at,
                exists(select 1 from public.teams t join public.team_members m on m.team_id=t.id
                       where t.idea_id=i.id and t.status='active' and m.user_id=%s and m.left_at is null) as is_member
         from public.proposals p join public.ideas i on i.id=p.idea_id where p.id=%s
@@ -224,7 +225,7 @@ def create_proposal(
     connection: Connection = Depends(get_authenticated_db_connection),
 ) -> dict:
     idea = connection.execute(
-        "select author_id,status,visibility,deleted_at from public.ideas where id=%s",
+        "select author_id,title,status,visibility,deleted_at from public.ideas where id=%s",
         (idea_id,),
     ).fetchone()
     if idea is None or idea["deleted_at"] is not None:
@@ -237,6 +238,16 @@ def create_proposal(
         (idea_id, user.id, body.body.strip()),
     ).fetchone()
     alias = connection.execute("select anonymous_name from public.profiles where user_id=%s", (user.id,)).fetchone()
+    if idea["author_id"] != user.id:
+        enqueue_notification(
+            connection,
+            user_id=str(idea["author_id"]),
+            kind="chat_message",
+            title="あなたのアイデアに提案が届きました",
+            body=f"「{idea['title']}」に新しい提案が届きました。",
+            reference_type="idea",
+            reference_id=str(idea_id),
+        )
     return {**row, "author_name": alias["anonymous_name"], "likes": 0, "liked_by_me": False}
 
 
@@ -347,4 +358,15 @@ def create_reply(
         (proposal_id,user.id,body.body.strip()),
     ).fetchone()
     alias = connection.execute("select anonymous_name from public.profiles where user_id=%s", (user.id,)).fetchone()
+    recipients = {proposal["idea_author_id"], proposal["author_id"]} - {user.id}
+    for recipient_id in recipients:
+        enqueue_notification(
+            connection,
+            user_id=str(recipient_id),
+            kind="chat_message",
+            title="アイデアに返信が届きました",
+            body=f"{alias['anonymous_name']}さんが「{proposal['idea_title']}」の提案に返信しました。",
+            reference_type="idea",
+            reference_id=str(proposal["idea_id"]),
+        )
     return {**row,"author_name":alias["anonymous_name"]}

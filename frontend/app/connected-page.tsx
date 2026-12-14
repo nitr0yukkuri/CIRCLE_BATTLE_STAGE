@@ -4,11 +4,12 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Bell, Bookmark, Check, ChevronRight, Heart, Home, Megaphone, MessageCircle, Plus, Reply, Search, Send, Sparkles, Upload, UserRound, UserRoundPlus, UsersRound, X } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, sparkApi } from "@/lib/api";
-import type { Idea, Proposal, ProposalReply } from "@/lib/contracts";
+import type { Idea, Proposal, ProposalReply, TeamDecision, TeamDetail } from "@/lib/contracts";
 import { bookmarksQuery, ideaDetailQuery, ideaFeedQuery, ideaSearchQuery, myIdeasQuery, proposalRepliesQuery, proposalsQuery as proposalsByIdeaQuery } from "@/lib/queries/ideas";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type AppPage = "home" | "search" | "post" | "notifications" | "groups" | "account" | "detail" | "talk" | "userProfile" | "myIdeas" | "saved" | "applications" | "login";
+type TeamSection = "idea" | "talk" | "decisions";
 const tagOptions = ["IoT", "ゲーム", "Web", "AI", "Unity", "デザイン"];
 
 const anonymousAvatarPalette = ["#4F46E5", "#0F766E", "#BE185D", "#B45309", "#7C3AED", "#047857", "#0369A1", "#A21CAF"];
@@ -41,7 +42,7 @@ function Avatar({ name = "匿名ユーザー", size = "medium" }: { name?: strin
   return <span className={`avatar avatar-${size}`} style={{ backgroundColor: avatarColorFor(name), color: "#fff" }}><UserRound className="avatar-person" aria-hidden="true" strokeWidth={2.1}/></span>;
 }
 
-function IdeaImageGallery({ idea }: { idea: Idea }) {
+function IdeaImageGallery({ idea }: { idea: Pick<Idea, "id" | "title" | "image_positions"> }) {
   const imageUrls = useQuery({
     queryKey: ["ideas", idea.id, "signed-images"],
     queryFn: async () => {
@@ -50,6 +51,7 @@ function IdeaImageGallery({ idea }: { idea: Idea }) {
     },
     enabled: idea.image_positions.length > 0,
     staleTime: 50 * 60 * 1000,
+    refetchInterval: 50 * 60 * 1000,
   });
   if (!imageUrls.data?.length) return null;
   return <div className="idea-image-gallery">{imageUrls.data.map((image, index) => <img key={`${idea.id}-${index}`} src={image.signed_url} alt={`${idea.title} の画像 ${index + 1}`} loading="lazy"/>)}</div>;
@@ -90,6 +92,57 @@ function EmptyState({ title, detail }: { title: string; detail: string }) {
   return <div className="empty-state"><span><Icon name="search" size={32}/></span><b>{title}</b><p>{detail}</p></div>;
 }
 
+function TeamIdeaOverview({ team }: { team: TeamDetail }) {
+  const ideaTags = team.idea_tags ?? [];
+  const imagePositions = team.idea_image_positions ?? [];
+  return <article className="detail-card team-idea-panel">
+    <span className="eyebrow">チームの元アイデア</span>
+    <h1>{team.idea_title}</h1>
+    <p className="team-idea-description">{team.idea_description}</p>
+    {team.idea_background && <div className="team-idea-background"><b>背景・解決したいこと</b><p>{team.idea_background}</p></div>}
+    {ideaTags.length > 0 && <div className="tag-row">{ideaTags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>}
+    {imagePositions.length > 0 && <IdeaImageGallery idea={{ id: team.idea_id, title: team.idea_title, image_positions: imagePositions }}/>}
+  </article>;
+}
+
+function TeamDecisionBoard({
+  decisions, loading, error, myPublicId, leaderPublicId, saving, onCreate, onToggle,
+}: {
+  decisions: TeamDecision[]; loading: boolean; error?: unknown; myPublicId?: string; leaderPublicId: string; saving: boolean;
+  onCreate: (title: string, body: string) => Promise<void>; onToggle: (decision: TeamDecision) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!title.trim() || !body.trim()) return;
+    try {
+      await onCreate(title.trim(), body.trim());
+      setTitle("");
+      setBody("");
+    } catch {
+      // Keep the draft in the form so it can be retried.
+    }
+  }
+  return <section className="team-decisions">
+    <div className="team-section-heading"><h2>アイデアのまとめ</h2><p>話し合いで決めたことや、次に考えることをチームで残せます。</p></div>
+    <form className="team-decision-form" onSubmit={submit}>
+      <label className="field-label" htmlFor="team-decision-title">項目</label>
+      <input id="team-decision-title" className="text-input" value={title} onChange={event => setTitle(event.target.value)} placeholder="例：ゲームの基本ルール" maxLength={160} required/>
+      <label className="field-label" htmlFor="team-decision-body">内容</label>
+      <textarea id="team-decision-body" className="text-input text-area" value={body} onChange={event => setBody(event.target.value)} placeholder="決まったことや、検討中の内容を書いてください" maxLength={5000} required/>
+      <button className="primary-button" type="submit" disabled={saving}>{saving ? "保存中…" : "まとめに追加"}</button>
+    </form>
+    {loading ? <p className="loading-state">まとめを読み込んでいます…</p> : error ? <EmptyState title="まとめを読み込めません" detail={errorMessage(error)}/> : decisions.length ? <div className="team-decision-list">{decisions.map(decision => {
+      const canEdit = decision.author_public_id === myPublicId || leaderPublicId === myPublicId;
+      return <article className="team-decision-card" key={decision.id}>
+        <div className="team-decision-heading"><h3>{decision.title}</h3><button className={`decision-status ${decision.status === "decided" ? "is-decided" : ""}`} type="button" disabled={!canEdit || saving} onClick={() => onToggle(decision)}>{decision.status === "decided" ? "決定済み" : "検討中"}</button></div>
+        <p>{decision.body}</p><small>{decision.author_name} ・ {relativeTime(decision.updated_at)}</small>
+      </article>;
+    })}</div> : <EmptyState title="まとめはまだありません" detail="話し合った内容を追加して、チームのアイデアを整理しましょう。"/>}
+  </section>;
+}
+
 export default function ConnectedPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState<AppPage>("home");
@@ -100,11 +153,13 @@ export default function ConnectedPage() {
   const [authReady, setAuthReady] = useState(false);
   const [authPending, setAuthPending] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [localAuthAvailable, setLocalAuthAvailable] = useState(false);
   const [schoolEmail, setSchoolEmail] = useState("");
   const [homeTab, setHomeTab] = useState("おすすめ");
   const [query, setQuery] = useState("");
   const [groupQuery, setGroupQuery] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [recruitingOnly, setRecruitingOnly] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [draftTags, setDraftTags] = useState<string[]>([]);
@@ -114,6 +169,7 @@ export default function ConnectedPage() {
   const [replyingTo, setReplyingTo] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [showTeamMembers, setShowTeamMembers] = useState(false);
+  const [teamSection, setTeamSection] = useState<TeamSection>("idea");
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -137,6 +193,10 @@ export default function ConnectedPage() {
   };
 
   useEffect(() => {
+    setLocalAuthAvailable(
+      process.env.NODE_ENV === "development" &&
+      ["localhost", "127.0.0.1"].includes(window.location.hostname),
+    );
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { setAuthReady(true); return; }
     let active = true;
@@ -168,6 +228,10 @@ export default function ConnectedPage() {
   }, [isAuthenticated, queryClient]);
 
   useEffect(() => {
+    setTeamSection("idea");
+  }, [selectedTeamId]);
+
+  useEffect(() => {
     if (authReady && page === "post" && !isAuthenticated) navigate("login");
   }, [authReady, isAuthenticated, page]);
 
@@ -196,11 +260,16 @@ export default function ConnectedPage() {
   const teams = useQuery({ queryKey: ["teams", "mine"], queryFn: sparkApi.teams, enabled: isAuthenticated && authReady });
   const teamDetail = useQuery({ queryKey: ["teams", selectedTeamId], queryFn: () => sparkApi.team(selectedTeamId), enabled: isAuthenticated && Boolean(selectedTeamId) });
   const teamMessages = useQuery({ queryKey: ["teams", selectedTeamId, "messages"], queryFn: () => sparkApi.teamMessages(selectedTeamId), enabled: isAuthenticated && page === "talk" && Boolean(selectedTeamId), refetchInterval: 10_000 });
+  const teamDecisions = useQuery({ queryKey: ["teams", selectedTeamId, "decisions"], queryFn: () => sparkApi.teamDecisions(selectedTeamId), enabled: isAuthenticated && page === "talk" && teamSection === "decisions" && Boolean(selectedTeamId) });
   const notifications = useQuery({ queryKey: ["notifications"], queryFn: sparkApi.notifications, enabled: isAuthenticated && page === "notifications" });
   const invitations = useQuery({ queryKey: ["invitations"], queryFn: sparkApi.invitations, enabled: isAuthenticated && page === "notifications" });
   const publicProfile = useQuery({ queryKey: ["users", selectedProfileId], queryFn: () => sparkApi.publicProfile(selectedProfileId), enabled: Boolean(selectedProfileId) && page === "userProfile" });
-  const applications = useQuery({ queryKey: ["applications", "mine"], queryFn: sparkApi.myApplications, enabled: isAuthenticated && authReady });
+  const applications = useQuery({ queryKey: ["applications", "mine"], queryFn: sparkApi.myApplications, enabled: isAuthenticated && authReady, refetchInterval: page === "applications" ? 15_000 : false });
   const ideaApplications = useQuery({ queryKey: ["ideas", selectedIdeaId, "applications"], queryFn: () => sparkApi.ideaApplications(selectedIdeaId), enabled: isAuthenticated && page === "detail" && Boolean(detailQuery.data && me.data?.public_id === detailQuery.data.author_public_id) });
+
+  useEffect(() => {
+    if (page === "applications" && isAuthenticated) void queryClient.refetchQueries({ queryKey: ["applications", "mine"], type: "active" });
+  }, [page, isAuthenticated, queryClient]);
 
   const invalidateIdeas = () => queryClient.invalidateQueries({ queryKey: ["ideas"] });
   const likeMutation = useMutation({ mutationFn: ({ idea, active }: { idea: Idea; active: boolean }) => sparkApi.likeIdea(idea.id, active), onSuccess: invalidateIdeas, onError: error => notify(errorMessage(error)) });
@@ -257,14 +326,24 @@ export default function ConnectedPage() {
     onSuccess: () => { setChatInput(""); void queryClient.invalidateQueries({ queryKey: ["teams", selectedTeamId, "messages"] }); },
     onError: error => notify(errorMessage(error)),
   });
+  const createTeamDecisionMutation = useMutation({
+    mutationFn: ({ title, body }: { title: string; body: string }) => sparkApi.createTeamDecision(selectedTeamId, title, body),
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["teams", selectedTeamId, "decisions"] }); notify("まとめに追加しました"); },
+    onError: error => notify(errorMessage(error)),
+  });
+  const updateTeamDecisionMutation = useMutation({
+    mutationFn: (decision: TeamDecision) => sparkApi.updateTeamDecision(decision.id, decision.status === "decided" ? "undecided" : "decided"),
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["teams", selectedTeamId, "decisions"] }); notify("状態を更新しました"); },
+    onError: error => notify(errorMessage(error)),
+  });
   const invitationMutation = useMutation({
     mutationFn: ({ id, accept }: { id: string; accept: boolean }) => sparkApi.respondToInvitation(id, accept),
-    onSuccess: (team, variables) => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); void queryClient.invalidateQueries({ queryKey: ["teams"] }); if (variables.accept) { navigate("talk", { team: team.id }); notify("招待を承認しました"); } else notify("招待を辞退しました"); },
+    onSuccess: (team, variables) => { void queryClient.invalidateQueries({ queryKey: ["invitations"] }); void queryClient.invalidateQueries({ queryKey: ["teams"] }); if (variables.accept) { void invalidateIdeas(); navigate("talk", { team: team.id }); notify("招待を承認しました"); } else notify("招待を辞退しました"); },
     onError: error => notify(errorMessage(error)),
   });
   const notificationReadMutation = useMutation({
     mutationFn: (id: string) => sparkApi.markNotificationRead(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["notifications"] }); void queryClient.invalidateQueries({ queryKey: ["applications", "mine"] }); void queryClient.invalidateQueries({ queryKey: ["teams"] }); void invalidateIdeas(); },
     onError: error => notify(errorMessage(error)),
   });
 
@@ -275,6 +354,29 @@ export default function ConnectedPage() {
     const email = schoolEmail.trim();
     const { error } = await supabase.auth.signInWithOAuth({ provider: "azure", options: { scopes: "email", redirectTo: `${window.location.origin}/auth/callback`, ...(email ? { queryParams: { login_hint: email } } : {}) } });
     if (error) { setAuthError("ログインを開始できませんでした。もう一度お試しください。"); setAuthPending(false); }
+  }
+
+  async function signInWithLocalTestAccount() {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !localAuthAvailable) return;
+    setAuthError("");
+    setAuthPending(true);
+    const email = `backend-test-${crypto.randomUUID().slice(0, 8)}@ecc.ac.jp`;
+    const password = `${crypto.randomUUID()}Aa1!`;
+    try {
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      if (error || !data.session) {
+        setAuthError("ローカルテストログインに失敗しました。Supabaseを起動し、メール確認を無効にしてください。");
+        return;
+      }
+      setIsAuthenticated(true);
+      setAuthReady(true);
+      navigate("home");
+    } catch {
+      setAuthError("ローカルテストログインに失敗しました。Supabaseを起動し、メール確認を無効にしてください。");
+    } finally {
+      setAuthPending(false);
+    }
   }
 
   async function signOut() {
@@ -325,7 +427,7 @@ export default function ConnectedPage() {
   }
   function openIdea(idea: Idea) { setReplyingTo(""); navigate("detail", { idea: idea.id }); }
   function openIdeaById(ideaId: string) { setReplyingTo(""); navigate("detail", { idea: ideaId }); }
-  function openTeam(teamId: string) { setShowTeamMembers(false); navigate("talk", { team: teamId }); }
+  function openTeam(teamId: string) { setShowTeamMembers(false); setTeamSection("idea"); navigate("talk", { team: teamId }); }
   function handleLike(idea: Idea) { if (!isAuthenticated) { navigate("login"); return; } likeMutation.mutate({ idea, active: !idea.is_liked }); }
   function handleSave(idea: Idea) { if (!isAuthenticated) { navigate("login"); return; } saveMutation.mutate({ idea, active: !idea.is_bookmarked }); }
   function handleJoin(ideaId: string) { if (!isAuthenticated) { navigate("login"); return; } applyMutation.mutate(ideaId); }
@@ -335,10 +437,12 @@ export default function ConnectedPage() {
     : page === "myIdeas" ? myIdeas.data?.items ?? []
       : page === "saved" ? savedIdeas.data?.items ?? []
         : feedQuery.data?.items ?? [];
+  const selectedGenreTags = useMemo(() => selectedTags.filter(tag => tag !== "募集中"), [selectedTags]);
   const visibleIdeas = useMemo(() => selectedIdeas.filter(idea =>
-    (!selectedTags.length || selectedTags.some(tag => idea.tags.includes(tag))) &&
-    (page !== "search" || !selectedTags.includes("募集中") || idea.status === "recruiting")
-  ), [selectedIdeas, selectedTags, page]);
+    (!(page === "home" || page === "search") || !me.data?.public_id || idea.author_public_id !== me.data.public_id) &&
+    (!selectedGenreTags.length || selectedGenreTags.some(tag => idea.tags.includes(tag))) &&
+    (page !== "search" || !recruitingOnly || idea.status === "recruiting")
+  ), [selectedIdeas, selectedGenreTags, page, me.data?.public_id, recruitingOnly]);
   const activeIdea = detailQuery.data;
   const proposalItems: Proposal[] = proposals.data ?? [];
   const replyTarget = proposalItems.find(item => item.id === replyingTo);
@@ -353,7 +457,7 @@ export default function ConnectedPage() {
   const feedBusy = page === "search" && query.trim() ? searchQuery.isPending : feedQuery.isPending;
   const feedError = page === "search" && query.trim() ? searchQuery.error : feedQuery.error;
 
-  if (page === "login") return <main className="viewport"><section className="app-shell login-shell"><div className="login-content"><div className="login-brand"><h1>Waku</h1><p className="eyebrow">ECC_IoT部内用アイデアSNS</p></div><p className="login-copy">学校のメールアドレスでログインしてください</p><label className="field-label" htmlFor="school-email">学校のメールアドレス</label><input id="school-email" className="text-input" type="email" placeholder="name@ecc.ac.jp" value={schoolEmail} onChange={event => setSchoolEmail(event.target.value)}/><button className="primary-button microsoft-button" disabled={authPending} onClick={signInWithMicrosoft}><span className="microsoft-mark"><i/><i/><i/><i/></span>{authPending ? "接続中…" : "Microsoftアカウントでログイン"}</button>{authError && <p className="auth-error" role="alert">{authError}</p>}<button className="text-link" onClick={() => navigate("home")}>ログインせずに見る</button></div></section></main>;
+  if (page === "login") return <main className="viewport"><section className="app-shell login-shell"><div className="login-content"><div className="login-brand"><h1>Waku</h1><p className="eyebrow">ECC_IoT部内用アイデアSNS</p></div><p className="login-copy">学校のメールアドレスでログインしてください</p><label className="field-label" htmlFor="school-email">学校のメールアドレス</label><input id="school-email" className="text-input" type="email" placeholder="name@ecc.ac.jp" value={schoolEmail} onChange={event => setSchoolEmail(event.target.value)}/><button className="primary-button microsoft-button" disabled={authPending} onClick={signInWithMicrosoft}><span className="microsoft-mark"><i/><i/><i/><i/></span>{authPending ? "接続中…" : "Microsoftアカウントでログイン"}</button>{localAuthAvailable && <button className="text-link" disabled={authPending} onClick={signInWithLocalTestAccount}>{authPending ? "接続中…" : "ローカルテストログイン"}</button>}{authError && <p className="auth-error" role="alert">{authError}</p>}<button className="text-link" onClick={() => navigate("home")}>ログインせずに見る</button></div></section></main>;
 
   const pageTitle = page === "home" ? "ホーム" : page === "search" ? "検索" : page === "post" ? "アイデアを投稿" : page === "notifications" ? "通知" : page === "groups" ? "グループ" : page === "account" ? "アカウント" : page === "detail" ? "詳細" : page === "talk" ? teamName : page === "userProfile" ? "ユーザー" : page === "myIdeas" ? "自分の投稿" : page === "applications" ? "参加申請" : "保存した投稿";
 
@@ -361,10 +465,10 @@ export default function ConnectedPage() {
     {page === "talk" ? <header className="topbar team-topbar talk-topbar"><button className="icon-button back-button" aria-label="戻る" onClick={() => navigate("groups")}><Icon name="back"/></button><span className="team-mark">{teamName.slice(0, 1)}</span><div className="team-heading"><b>{teamName}</b><button className="team-members-toggle" aria-expanded={showTeamMembers} onClick={() => setShowTeamMembers(value => !value)}>チームメンバー {teamDetail.data?.members.length ?? "…"}人</button></div></header>
       : <Header title={pageTitle} onBack={page === "myIdeas" || page === "saved" || page === "applications" ? () => navigate("account") : ["detail", "account", "userProfile"].includes(page) ? () => navigate("home") : undefined} onProfile={["home", "search", "notifications", "groups"].includes(page) ? () => navigate("account") : undefined}/>}
     {page === "talk" && showTeamMembers && <div className="team-members-popover" aria-label="現在のチームメンバー">{(teamDetail.data?.members ?? []).map(member => <button className="team-member" key={member.public_id} onClick={() => { setShowTeamMembers(false); navigate("userProfile", { user: member.public_id }); }}><Avatar name={member.anonymous_name}/><span>{member.anonymous_name}</span></button>)}</div>}
-    <div className={`screen-scroll ${bottomHidden ? "scroll-chat" : ""} ${page === "detail" ? "scroll-detail" : ""} ${["account", "myIdeas", "saved", "applications"].includes(page) ? "scroll-account" : ""} ${page === "userProfile" ? "scroll-profile" : ""}`} key={page}>
+    <div className={`screen-scroll ${bottomHidden ? "scroll-chat" : ""} ${page === "talk" && teamSection !== "talk" ? "scroll-team-info" : ""} ${page === "detail" ? "scroll-detail" : ""} ${["account", "myIdeas", "saved", "applications"].includes(page) ? "scroll-account" : ""} ${page === "userProfile" ? "scroll-profile" : ""}`} key={page}>
       {page === "home" && <><Tabs className="home-tabs" items={homeTabs} selected={homeTab} onSelect={setHomeTab}/>{feedBusy ? <p className="loading-state">アイデアを読み込んでいます…</p> : feedError ? <EmptyState title="読み込みに失敗しました" detail={errorMessage(feedError)}/> : <div className="feed-list">{visibleIdeas.map(idea => <FeedCard key={idea.id} idea={idea} onOpen={() => openIdea(idea)} onJoin={() => handleJoin(idea.id)} onLike={() => handleLike(idea)} onSave={() => handleSave(idea)} applicationStatus={applications.data?.find(item => item.idea_id === idea.id)?.status} currentUserId={me.data?.public_id}/>)}</div>}{!feedBusy && !feedError && !visibleIdeas.length && <EmptyState title="まだアイデアがありません" detail="最初のアイデアを投稿して、仲間を集めましょう。"/>}<button className="quiet-link" onClick={() => navigate("search")}>アイデアをもっと見る <span>→</span></button></>}
 
-      {page === "search" && <><div className="search-box"><Icon name="search" size={19}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="アイデアを検索" aria-label="アイデアを検索"/>{query && <button className="clear-button" onClick={() => setQuery("")} aria-label="検索をクリア"><Icon name="close" size={16}/></button>}</div><div className="chips-row">{["募集中", "IoT", "ゲーム", "Web"].map(tag => <button key={tag} className={`filter-chip ${selectedTags.includes(tag) ? "chip-selected" : ""}`} onClick={() => toggleTag(tag)}>{tag}</button>)}</div><div className="result-row"><span>検索結果 <b>{visibleIdeas.length}</b>件</span><span>キーワード検索</span></div>{feedBusy ? <p className="loading-state">検索しています…</p> : feedError ? <EmptyState title="検索に失敗しました" detail={errorMessage(feedError)}/> : <div className="feed-list search-results">{visibleIdeas.map(idea => <FeedCard key={idea.id} idea={idea} onOpen={() => openIdea(idea)} onJoin={() => handleJoin(idea.id)} onLike={() => handleLike(idea)} onSave={() => handleSave(idea)} currentUserId={me.data?.public_id}/>)}</div>}{!feedBusy && !feedError && !visibleIdeas.length && <EmptyState title="アイデアが見つかりません" detail="検索語やタグを変えてみてください。"/>}</>}
+      {page === "search" && <><div className="search-box"><Icon name="search" size={19}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="アイデアを検索" aria-label="アイデアを検索"/>{query && <button className="clear-button" onClick={() => setQuery("")} aria-label="検索をクリア"><Icon name="close" size={16}/></button>}</div><div className="chips-row"><button className={`filter-chip ${recruitingOnly ? "chip-selected" : ""}`} aria-pressed={recruitingOnly} onClick={() => setRecruitingOnly(value => !value)}>募集中</button>{tagOptions.map(tag => <button key={tag} className={`filter-chip ${selectedTags.includes(tag) ? "chip-selected" : ""}`} aria-pressed={selectedTags.includes(tag)} onClick={() => toggleTag(tag)}>{tag}</button>)}</div><div className="result-row"><span>検索結果 <b>{visibleIdeas.length}</b>件</span><span>キーワード検索</span></div>{feedBusy ? <p className="loading-state">検索しています…</p> : feedError ? <EmptyState title="検索に失敗しました" detail={errorMessage(feedError)}/> : <div className="feed-list search-results">{visibleIdeas.map(idea => <FeedCard key={idea.id} idea={idea} onOpen={() => openIdea(idea)} onJoin={() => handleJoin(idea.id)} onLike={() => handleLike(idea)} onSave={() => handleSave(idea)} currentUserId={me.data?.public_id}/>)}</div>}{!feedBusy && !feedError && !visibleIdeas.length && <EmptyState title="アイデアが見つかりません" detail="検索語やタグを変えてみてください。"/>}</>}
 
       {page === "post" && <form className="post-form" onSubmit={submitIdea}><label className="field-label" htmlFor="idea-title">タイトル <b>*</b></label><input id="idea-title" className="text-input" value={title} onChange={event => setTitle(event.target.value)} placeholder="アイデア名" maxLength={80} required/><div className="label-row"><label className="field-label" htmlFor="idea-description">説明 <b>*</b></label><span>{description.length}/500</span></div><textarea id="idea-description" className="text-input text-area" value={description} onChange={event => setDescription(event.target.value)} placeholder="アイデアの概要や、解決したい課題を書いてください" maxLength={500} required/><button className="upload-panel" type="button" onClick={() => fileRef.current?.click()}><span className="upload-icon"><Icon name="upload" size={19}/></span><span><b>{selectedImages.length ? `${selectedImages.length}枚の画像を選択中` : "画像を追加（任意）"}</b><small>JPEG、PNG、WebP・最大5枚／各10MB</small></span><span className="upload-plus"><Icon name="plus" size={20}/></span></button><input ref={fileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event => selectImages(event.target.files)}/>{selectedImages.length > 0 && <div className="selected-image-list">{selectedImages.map((file, index) => <div key={`${file.name}-${file.lastModified}`}><span>{file.name}</span><button type="button" aria-label={`${file.name}を削除`} onClick={() => setSelectedImages(current => current.filter((_, itemIndex) => itemIndex !== index))}><Icon name="close" size={14}/></button></div>)}</div>}{savedDraftId && <p className="auth-error" role="alert">下書きは保存されています。画像を外すと、下書きを投稿できます。</p>}<label className="field-label tag-label">ジャンル・技術（任意）</label><div className="chips-row tag-picker">{tagOptions.map(tag => <button type="button" key={tag} className={`filter-chip ${draftTags.includes(tag) ? "chip-selected" : ""}`} onClick={() => setDraftTags(current => current.includes(tag) ? current.filter(value => value !== tag) : [...current, tag])}>{tag}</button>)}</div><button className="primary-button publish-button" disabled={createIdeaMutation.isPending} type="submit">{createIdeaMutation.isPending ? "投稿中…" : "アイデアを投稿する"}</button></form>}
 
@@ -382,13 +486,18 @@ export default function ConnectedPage() {
 
       {page === "detail" && activeIdea && me.data?.public_id === activeIdea.author_public_id && <OwnerApplications loading={ideaApplications.isPending} applications={ideaApplications.data ?? []} onApprove={id => approveApplicationMutation.mutate(id)} onReject={id => rejectApplicationMutation.mutate(id)}/>}
 
-      {page === "talk" && <>{teamDetail.isPending || teamMessages.isPending ? <p className="loading-state">トークを読み込んでいます…</p> : <><aside className="conversation-context"><Icon name="megaphone" size={18} strokeWidth={1.9}/><span>このトークでアイデアを詰めてください</span></aside><div className="messages-list">{messages.map(message => message.sender_public_id === me.data?.public_id ? <OutgoingMessage key={message.id} message={message.body} time={relativeTime(message.created_at)}/> : <IncomingMessage key={message.id} name={message.sender_name} message={message.body} time={relativeTime(message.created_at)}/>)}{!messages.length && <EmptyState title="トークを始めましょう" detail="最初のメッセージを送るとチームに通知されます。"/>}</div></>}</>}
+      {page === "talk" && <>{teamDetail.isPending ? <p className="loading-state">チームを読み込んでいます…</p> : teamDetail.data ? <>
+        <Tabs className="team-section-tabs" items={["元アイデア", "トーク", "まとめ"]} selected={teamSection === "idea" ? "元アイデア" : teamSection === "talk" ? "トーク" : "まとめ"} onSelect={value => setTeamSection(value === "元アイデア" ? "idea" : value === "トーク" ? "talk" : "decisions")}/>
+        {teamSection === "idea" && <TeamIdeaOverview team={teamDetail.data}/>}
+        {teamSection === "talk" && (teamMessages.isPending ? <p className="loading-state">トークを読み込んでいます…</p> : <><aside className="conversation-context"><Icon name="megaphone" size={18} strokeWidth={1.9}/><span>このトークでアイデアを詰めてください</span></aside><div className="messages-list">{messages.map(message => message.sender_public_id === me.data?.public_id ? <OutgoingMessage key={message.id} message={message.body} time={relativeTime(message.created_at)}/> : <IncomingMessage key={message.id} name={message.sender_name} message={message.body} time={relativeTime(message.created_at)}/>)}{!messages.length && <EmptyState title="トークを始めましょう" detail="最初のメッセージを送るとチームに通知されます。"/>}</div></>)}
+        {teamSection === "decisions" && <TeamDecisionBoard decisions={teamDecisions.data ?? []} loading={teamDecisions.isPending} error={teamDecisions.error} myPublicId={me.data?.public_id} leaderPublicId={teamDetail.data.leader_public_id} saving={createTeamDecisionMutation.isPending || updateTeamDecisionMutation.isPending} onCreate={async (title, body) => { await createTeamDecisionMutation.mutateAsync({ title, body }); }} onToggle={decision => updateTeamDecisionMutation.mutate(decision)}/>}
+      </> : <EmptyState title="チームを表示できません" detail={errorMessage(teamDetail.error)}/>}</>}
 
       {page === "userProfile" && <>{publicProfile.data ? <div className="anonymous-profile"><Avatar name={publicProfile.data.anonymous_name} size="large"/><div className="anonymous-profile-copy"><h1>{publicProfile.data.anonymous_name}</h1><p>公開中のアイデア {publicProfile.data.ideas.length}件</p></div><div className="anonymous-profile-section"><b>投稿したアイデア</b>{publicProfile.data.ideas.map(idea => <button key={idea.id} onClick={() => openIdea(idea)}>{idea.title}</button>)}</div></div> : publicProfile.isPending ? <p className="loading-state">プロフィールを読み込んでいます…</p> : <EmptyState title="プロフィールを表示できません" detail={errorMessage(publicProfile.error)}/>}</>}
     </div>
 
     {page === "detail" && activeIdea && (isAuthenticated ? <form className="reply-composer detail-composer" onSubmit={submitReply}><Avatar name={me.data?.anonymous_name ?? "匿名ユーザー"} size="small"/><div className="reply-input-wrap">{replyTarget && <span className="reply-mention">@{replyTarget.author_name}</span>}<input ref={replyInputRef} value={reply} onChange={event => setReply(event.target.value)} onKeyDown={handleReplyKeyDown} placeholder={replyTarget ? "返信" : "アイデアに提案する"} aria-label="アイデアに提案する"/></div><button className="round-send" type="submit" disabled={proposalMutation.isPending} aria-label="返信を送る"><Icon name="send" size={16}/></button></form> : <div className="reply-composer detail-composer guest-composer"><button className="text-link" onClick={() => navigate("login")}>ログインして提案する</button></div>)}
-    {page === "talk" && <form className="message-composer" onSubmit={submitMessage}><input value={chatInput} onChange={event => setChatInput(event.target.value)} placeholder="メッセージを入力" aria-label="メッセージを入力"/><button type="submit" className="round-send" disabled={messageMutation.isPending} aria-label="メッセージを送る"><Icon name="send" size={16}/></button></form>}
+    {page === "talk" && teamSection === "talk" && <form className="message-composer" onSubmit={submitMessage}><input value={chatInput} onChange={event => setChatInput(event.target.value)} placeholder="メッセージを入力" aria-label="メッセージを入力"/><button type="submit" className="round-send" disabled={messageMutation.isPending} aria-label="メッセージを送る"><Icon name="send" size={16}/></button></form>}
     {!bottomHidden && nav}
     {toast && <div className="toast" role="status">{toast}</div>}
   </section></main>;
@@ -431,8 +540,9 @@ function IdeaDetailView({ idea, proposals, proposalsLoading, replyingTo, replies
 
 function ApplicationCollection({ loading, applications, onOpen, onWithdraw }: { loading: boolean; applications: { id: string; idea_id: string; idea_title?: string; message: string; status: string }[]; onOpen: (id: string) => void; onWithdraw: (id: string) => void }) {
   if (loading) return <p className="loading-state">参加申請を読み込んでいます…</p>;
-  if (!applications.length) return <EmptyState title="参加申請はありません" detail="気になるアイデアの詳細から参加を希望できます。"/>;
-  return <div className="application-list">{applications.map(application => <article className="application-row" key={application.id}><button onClick={() => onOpen(application.idea_id)}><b>{application.idea_title ?? "アイデア"}</b><span>{application.message}</span><small>状態：{application.status === "pending" ? "確認待ち" : application.status === "approved" ? "承認済み" : application.status === "rejected" ? "見送り" : "取り消し済み"}</small></button>{application.status === "pending" && <button className="decline-button" onClick={() => onWithdraw(application.id)}>取り消す</button>}</article>)}</div>;
+  const visibleApplications = applications.filter(application => application.status !== "approved");
+  if (!visibleApplications.length) return <EmptyState title="参加申請はありません" detail="承認された申請はここから消えます。気になるアイデアの詳細から参加を希望できます。"/>;
+  return <div className="application-list">{visibleApplications.map(application => <article className="application-row" key={application.id}><button onClick={() => onOpen(application.idea_id)}><b>{application.idea_title ?? "アイデア"}</b><span>{application.message}</span><small>状態：{application.status === "pending" ? "確認待ち" : application.status === "rejected" ? "見送り" : "取り消し済み"}</small></button>{application.status === "pending" && <button className="decline-button" onClick={() => onWithdraw(application.id)}>取り消す</button>}</article>)}</div>;
 }
 
 function OwnerApplications({ loading, applications, onApprove, onReject }: { loading: boolean; applications: { id: string; user_name?: string; message: string; status: string }[]; onApprove: (id: string) => void; onReject: (id: string) => void }) {

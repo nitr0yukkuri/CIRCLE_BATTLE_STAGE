@@ -3,7 +3,7 @@
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type {
   Application, Idea, Invitation, Me, Notification, Page, Proposal, ProposalReply,
-  PublicProfile, Reaction, Team, TeamDetail, TeamMessage,
+  PublicProfile, Reaction, Team, TeamDecision, TeamDetail, TeamMessage,
 } from "@/lib/contracts";
 
 export class ApiError extends Error {
@@ -105,6 +105,11 @@ export const sparkApi = {
   withdrawApplication: (applicationId: string) => request<void>(`/api/applications/${applicationId}`, "DELETE"),
   teams: () => request<Team[]>("/api/me/teams"),
   team: (teamId: string) => request<TeamDetail>(`/api/teams/${teamId}`),
+  teamDecisions: (teamId: string) => request<TeamDecision[]>(`/api/teams/${teamId}/decisions`),
+  createTeamDecision: (teamId: string, title: string, body: string) =>
+    request<TeamDecision>(`/api/teams/${teamId}/decisions`, "POST", { title, body }),
+  updateTeamDecision: (decisionId: string, status: TeamDecision["status"]) =>
+    request<TeamDecision>(`/api/decisions/${decisionId}`, "PATCH", { status }),
   teamMessages: (teamId: string) => request<Page<TeamMessage>>(`/api/teams/${teamId}/messages?limit=100`),
   sendTeamMessage: (teamId: string, body: string, clientMessageId: string) =>
     request<TeamMessage>(`/api/teams/${teamId}/messages`, "POST", { body, client_message_id: clientMessageId }),

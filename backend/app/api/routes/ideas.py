@@ -101,6 +101,18 @@ left join public.likes l on l.idea_id=i.id
 left join public.proposals pr on pr.idea_id=i.id
 """
 
+_HIDE_OWN_AND_JOINED_TEAM_IDEAS = """
+(i.author_id <> %s and not exists (
+    select 1
+    from public.teams joined_team
+    join public.team_members joined_member on joined_member.team_id=joined_team.id
+    where joined_team.idea_id=i.id
+      and joined_team.status='active'
+      and joined_member.user_id=%s
+      and joined_member.left_at is null
+))
+"""
+
 
 def _select_public_ideas(connection: Connection, user_id: UUID | None, limit: int = 5000) -> list[dict]:
     block_sql = (
@@ -108,11 +120,16 @@ def _select_public_ideas(connection: Connection, user_id: UUID | None, limit: in
         "where (b.blocker_id=%s and b.blocked_id=i.author_id) "
         "or (b.blocker_id=i.author_id and b.blocked_id=%s)))"
     )
+    joined_team_sql = f"and {_HIDE_OWN_AND_JOINED_TEAM_IDEAS}" if user_id is not None else ""
+    params: list[object] = [user_id, user_id, user_id, user_id, user_id, user_id]
+    if user_id is not None:
+        params.extend((user_id, user_id))
+    params.append(limit)
     rows = connection.execute(
         _IDEA_SELECT
-        + f" where i.visibility='public' and i.status in ('recruiting','closed') and i.deleted_at is null and {block_sql} "
+        + f" where i.visibility='public' and i.status in ('recruiting','closed') and i.deleted_at is null and {block_sql} {joined_team_sql} "
         + "group by i.id,p.public_id,p.anonymous_name order by i.published_at desc nulls last,i.id desc limit %s",
-        (user_id, user_id, user_id, user_id, user_id, user_id, limit),
+        tuple(params),
     ).fetchall()
     return rows
 

@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     supabase_url: str = ""
+    supabase_auth_issuer: str = ""
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""
     supabase_jwt_secret: str = ""
@@ -46,11 +47,12 @@ class Settings(BaseSettings):
 
     @property
     def jwt_issuer(self) -> str:
-        return f"{self.supabase_url.rstrip('/')}/auth/v1"
+        configured_issuer = self.supabase_auth_issuer.strip().rstrip("/")
+        return configured_issuer or f"{self.supabase_url.rstrip('/')}/auth/v1"
 
     @property
     def jwt_keys_url(self) -> str:
-        return self.supabase_jwks_url or f"{self.jwt_issuer}/.well-known/jwks.json"
+        return self.supabase_jwks_url or f"{self.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
 
 
 @lru_cache

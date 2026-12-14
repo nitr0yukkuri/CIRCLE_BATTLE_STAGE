@@ -55,6 +55,10 @@ class TeamSummary(BaseModel):
     id: str
     idea_id: str
     idea_title: str
+    idea_description: str
+    idea_background: str | None
+    idea_tags: list[str]
+    idea_image_positions: list[int]
     leader_public_id: str
     status: str
     member_count: int
@@ -116,6 +120,12 @@ def _team_summary(connection: Connection, team_id: UUID) -> dict:
     row = connection.execute(
         """
         select t.id::text as id,t.idea_id::text as idea_id,i.title as idea_title,
+               i.description as idea_description,i.background as idea_background,
+               coalesce((select array_agg(distinct tag.name order by tag.name)
+                         from public.idea_tags idea_tag join public.tags tag on tag.id=idea_tag.tag_id
+                         where idea_tag.idea_id=i.id),'{}') as idea_tags,
+               coalesce((select array_agg(image.position order by image.position)
+                         from public.idea_images image where image.idea_id=i.id),'{}') as idea_image_positions,
                lp.public_id::text as leader_public_id,t.status,t.created_at,i.max_members,
                count(m.user_id)::int as member_count
         from public.teams t join public.ideas i on i.id=t.idea_id
@@ -257,11 +267,32 @@ def approve_application(
     ).fetchone()
     if team["leader_id"] != user.id or team["status"] != "active":
         raise HTTPException(status_code=409, detail="The existing team cannot accept members")
-    connection.execute("insert into public.team_members(team_id,user_id,role) values (%s,%s,'leader') on conflict(team_id,user_id) do update set left_at=null,role='leader'", (team["id"],user.id))
+    leader_membership = connection.execute(
+        "update public.team_members set left_at=null,joined_at=case when left_at is not null then now() else joined_at end,role='leader' where team_id=%s and user_id=%s",
+        (team["id"],user.id),
+    )
+    if leader_membership.rowcount == 0:
+        connection.execute(
+            "insert into public.team_members(team_id,user_id,role) values (%s,%s,'leader')",
+            (team["id"],user.id),
+        )
     count = connection.execute("select count(*)::int as n from public.team_members where team_id=%s and left_at is null", (team["id"],)).fetchone()["n"]
     if count >= idea["max_members"]:
         raise HTTPException(status_code=409, detail="Team is already full")
-    connection.execute("insert into public.team_members(team_id,user_id,role) values (%s,%s,'member') on conflict(team_id,user_id) do update set left_at=null,joined_at=now(),role='member'", (team["id"],app["user_id"]))
+    existing_membership = connection.execute(
+        "select left_at from public.team_members where team_id=%s and user_id=%s",
+        (team["id"],app["user_id"]),
+    ).fetchone()
+    if existing_membership is None:
+        connection.execute(
+            "insert into public.team_members(team_id,user_id,role) values (%s,%s,'member')",
+            (team["id"],app["user_id"]),
+        )
+    elif existing_membership["left_at"] is not None:
+        connection.execute(
+            "update public.team_members set left_at=null,joined_at=now(),role='member' where team_id=%s and user_id=%s",
+            (team["id"],app["user_id"]),
+        )
     count = connection.execute("select count(*)::int as n from public.team_members where team_id=%s and left_at is null", (team["id"],)).fetchone()["n"]
     connection.execute("update public.applications set status='approved',decided_at=now() where id=%s and status='pending'", (application_id,))
     if count >= idea["max_members"]:
@@ -415,6 +446,12 @@ def my_teams(
     return connection.execute(
         """
         select t.id::text as id,t.idea_id::text as idea_id,i.title as idea_title,
+               i.description as idea_description,i.background as idea_background,
+               coalesce((select array_agg(distinct tag.name order by tag.name)
+                         from public.idea_tags idea_tag join public.tags tag on tag.id=idea_tag.tag_id
+                         where idea_tag.idea_id=i.id),'{}') as idea_tags,
+               coalesce((select array_agg(image.position order by image.position)
+                         from public.idea_images image where image.idea_id=i.id),'{}') as idea_image_positions,
                lp.public_id::text as leader_public_id,t.status,t.created_at,i.max_members,
                count(m.user_id)::int as member_count
         from public.teams t join public.team_members mine on mine.team_id=t.id and mine.user_id=%s and mine.left_at is null
