@@ -62,7 +62,7 @@ class IdeaCard(BaseModel):
     description: str
     background: str | None
     tags: list[str]
-    image_paths: list[str]
+    image_positions: list[int]
     likes: int
     proposals: int
     status: str
@@ -87,7 +87,7 @@ select i.id::text as id, i.title, i.description, i.background, i.status,
        i.max_members, i.created_at, i.updated_at, i.published_at,
        p.public_id::text as author_public_id, p.anonymous_name as author_name,
        coalesce(array_agg(distinct t.name) filter (where t.name is not null), '{}') as tags,
-       coalesce(array_agg(distinct ii.storage_path) filter (where ii.storage_path is not null), '{}') as image_paths,
+       coalesce(array_agg(distinct ii.position) filter (where ii.position is not null), '{}') as image_positions,
        count(distinct l.user_id)::int as likes,
        count(distinct pr.id)::int as proposals,
        exists(select 1 from public.likes mine where mine.idea_id=i.id and mine.user_id=%s) as is_liked,

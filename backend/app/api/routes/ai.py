@@ -3,9 +3,10 @@ import logging
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from psycopg import Connection
+from psycopg_pool import ConnectionPool
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.config import Settings, get_settings
@@ -178,74 +179,107 @@ def _team_context(connection: Connection, team_id: UUID, user_id: UUID) -> str:
     return json.dumps(result,ensure_ascii=False)[:12000]
 
 
-def _run_completion(request: AIRequest, user: AuthenticatedUser, connection: Connection) -> AIResponse:
+def _extract_json(content: str) -> str:
+    """Models often wrap JSON in a ```json fence even when asked not to."""
+    text = content.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+        text = text.rsplit("```", 1)[0]
+    return text.strip()
+
+
+def _database_pool(http_request: Request) -> ConnectionPool:
+    pool = getattr(http_request.app.state, "database_pool", None)
+    if pool is None:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    return pool
+
+
+def _run_completion(request: AIRequest, user: AuthenticatedUser, pool: ConnectionPool) -> AIResponse:
+    """Run the AI call without holding a pooled connection or an open transaction.
+
+    External calls can take up to ``ai_timeout_seconds`` per provider. Holding a
+    connection (and the circuit-breaker row lock) for that long would let a few
+    concurrent requests exhaust the 10-connection pool, so every database step
+    below uses its own short transaction.
+    """
     from litellm import completion
 
-    settings=get_settings()
-    chain=_provider_chain(settings)
+    settings = get_settings()
+    chain = _provider_chain(settings)
     if not chain:
-        return _fallback(request,"no_provider_configured")
-    team_context=""
-    if request.team_id:
-        if not request.team_data_consent:
-            raise HTTPException(status_code=403,detail="Consent is required before sending team content to AI")
-        team_context=_team_context(connection,request.team_id,user.id)
-    if not reserve_daily_request(connection,user.id,settings.ai_daily_limit):
-        return _fallback(request,"daily_ai_limit_reached")
-    system,prompt=_prompt(request,team_context)
-    attempted=0
-    for provider,api_key,model in chain:
-        if _circuit_open(connection,provider):
+        return _fallback(request, "no_provider_configured")
+
+    team_context = ""
+    with pool.connection() as connection:
+        if request.team_id:
+            if not request.team_data_consent:
+                raise HTTPException(status_code=403, detail="Consent is required before sending team content to AI")
+            team_context = _team_context(connection, request.team_id, user.id)
+        if not reserve_daily_request(connection, user.id, settings.ai_daily_limit):
+            return _fallback(request, "daily_ai_limit_reached")
+
+    system, prompt = _prompt(request, team_context)
+    attempted = 0
+    for provider, api_key, model in chain:
+        with pool.connection() as connection:
+            circuit_open = _circuit_open(connection, provider)
+        if circuit_open:
             continue
-        attempted+=1
+        attempted += 1
         try:
             provider_options = (
                 {"max_completion_tokens": settings.ai_max_output_tokens, "reasoning_effort": "none"}
                 if provider == "openai"
                 else {"max_tokens": settings.ai_max_output_tokens}
             )
-            response=completion(
+            response = completion(
                 model=model,
                 api_key=api_key,
-                messages=[{"role":"system","content":system},{"role":"user","content":prompt}],
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": prompt}],
                 temperature=0.3,
                 timeout=settings.ai_timeout_seconds,
                 num_retries=0,
                 drop_params=True,
+                response_format={"type": "json_object"},
                 **provider_options,
             )
-            choice=response.choices[0]
-            message=choice.message
-            refusal=getattr(message,"refusal",None)
-            if refusal or getattr(choice,"finish_reason",None)=="content_filter":
-                _record_provider_success(connection,provider)
-                return AIResponse(result=AIOutput(text=str(refusal or "この内容には回答できません。"),suggestions=[]),provider=provider,fallback=False,refused=True)
-            content=getattr(message,"content",None)
-            if not isinstance(content,str):
-                content="" if content is None else str(content)
-            try:
-                result=AIOutput.model_validate_json(content)
-            except Exception:
-                logger.warning("AI response failed schema validation provider=%s",provider)
-                continue
-            _record_provider_success(connection,provider)
-            return AIResponse(result=result,provider=provider,fallback=False)
+            choice = response.choices[0]
+            message = choice.message
+            refusal = getattr(message, "refusal", None)
+            if refusal or getattr(choice, "finish_reason", None) == "content_filter":
+                outcome = AIResponse(result=AIOutput(text=str(refusal or "この内容には回答できません。"), suggestions=[]), provider=provider, fallback=False, refused=True)
+            else:
+                content = getattr(message, "content", None)
+                if not isinstance(content, str):
+                    content = "" if content is None else str(content)
+                try:
+                    result = AIOutput.model_validate_json(_extract_json(content))
+                except Exception:
+                    logger.warning("AI response failed schema validation provider=%s", provider)
+                    continue
+                outcome = AIResponse(result=result, provider=provider, fallback=False)
         except Exception as exc:
             if not _is_transient(exc):
-                logger.warning("AI provider stopped provider=%s error_type=%s",provider,type(exc).__name__)
+                logger.warning("AI provider stopped provider=%s error_type=%s", provider, type(exc).__name__)
                 continue
-            _record_provider_failure(connection,provider,settings)
-            logger.info("AI provider fallback provider=%s status=%s",provider,getattr(exc,"status_code",None))
-    return _fallback(request,"providers_unavailable" if attempted else "providers_temporarily_unavailable")
+            with pool.connection() as connection:
+                _record_provider_failure(connection, provider, settings)
+            logger.info("AI provider fallback provider=%s status=%s", provider, getattr(exc, "status_code", None))
+            continue
+        with pool.connection() as connection:
+            _record_provider_success(connection, provider)
+        return outcome
+    return _fallback(request, "providers_unavailable" if attempted else "providers_temporarily_unavailable")
 
 
 @router.post("/ai/assist", response_model=AIResponse)
 def assist_with_ai(
     request: AIRequest,
+    http_request: Request,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
 ) -> AIResponse:
-    return _run_completion(request,user,connection)
+    return _run_completion(request, user, _database_pool(http_request))
 
 
 @router.put("/teams/{team_id}/ai-consent", status_code=204)

@@ -6,7 +6,7 @@ export type Idea = {
   description: string;
   background: string | null;
   tags: string[];
-  image_paths: string[];
+  image_positions: number[];
   likes: number;
   proposals: number;
   status: "draft" | "recruiting" | "closed" | "archived";
