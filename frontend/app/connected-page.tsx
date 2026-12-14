@@ -50,10 +50,10 @@ function IdeaImageGallery({ idea }: { idea: Idea }) {
   const imageUrls = useQuery({
     queryKey: ["ideas", idea.id, "signed-images"],
     queryFn: async () => {
-      const urls = await Promise.all(idea.image_paths.map((_, position) => sparkApi.ideaImageUrl(idea.id, position).catch(() => null)));
+      const urls = await Promise.all(idea.image_positions.map((position) => sparkApi.ideaImageUrl(idea.id, position).catch(() => null)));
       return urls.filter((image): image is NonNullable<typeof image> => Boolean(image));
     },
-    enabled: idea.image_paths.length > 0,
+    enabled: idea.image_positions.length > 0,
     staleTime: 50 * 60 * 1000,
   });
   if (!imageUrls.data?.length) return null;
