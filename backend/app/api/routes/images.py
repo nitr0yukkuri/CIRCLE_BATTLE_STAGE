@@ -7,7 +7,7 @@ from psycopg import Connection
 
 from app.api.routes.ideas import get_idea_by_id
 from app.core.auth import AuthenticatedUser, get_current_user, get_optional_current_user
-from app.core.database import get_authenticated_db_connection, get_db_connection
+from app.core.database import get_authenticated_db_connection, get_optional_db_connection
 from app.core.storage import create_signed_read_url, create_upload_url
 
 router=APIRouter(tags=["idea images"])
@@ -58,7 +58,7 @@ def get_idea_image_url(
     idea_id: UUID,
     position: int=Path(ge=0,le=4),
     user: AuthenticatedUser|None=Depends(get_optional_current_user),
-    connection: Connection=Depends(get_db_connection),
+    connection: Connection=Depends(get_optional_db_connection),
 ) -> dict:
     get_idea_by_id(str(idea_id),user,connection)
     image=connection.execute("select storage_path from public.idea_images where idea_id=%s and position=%s",(idea_id,position)).fetchone()

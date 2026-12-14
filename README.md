@@ -21,7 +21,9 @@ ECCのメールアドレス（@ecc.ac.jp）で認証した利用者が、アイ�
 
 API のヘルスチェックは http://localhost:8000/health、開発用 OpenAPI は http://localhost:8000/docs です。停止する場合は npm run api:down と npm run supabase:stop を実行します。
 
-npm run env:local は、ローカル Supabase から取得した JWT secret、DB URL、公開キー、service role key を Git 管理外のファイルに保存します。service role key は API 用の .env にだけ置き、NEXT_PUBLIC_* 変数には設定しないでください。ローカルで Microsoft ログインを試すには、Supabase のローカル Auth 設定にも Microsoft Entra の値が必要です。
+npm run env:local は、ローカル Supabase から取得した JWT secret、DB URL、公開キー、service role key を Git 管理外のファイルに保存します。service role key は API 用の .env にだけ置き、NEXT_PUBLIC_* 変数には設定しないでください。ローカルで Microsoft ログインを使うには、ルートの `.env` に `SUPABASE_AUTH_EXTERNAL_AZURE_CLIENT_ID` と `SUPABASE_AUTH_EXTERNAL_AZURE_SECRET` を設定し、Microsoft Entra のアプリ登録に `http://localhost:54321/auth/v1/callback` をリダイレクト URI として登録します。設定後は `npm run supabase:stop` と `npm run supabase:start` で Auth を再起動します。秘密値は Git に追加しないでください。
+
+API は各リクエストのJWT claimをトランザクション内に設定し、`spark_api_anon` または `spark_api_authenticated` ロールへ切り替えてSQLを実行します。これらはRLSを迂回しないバックエンド専用ロールです。`DATABASE_URL` はそのロールと、通知・AI利用量のサーバー専用処理に使う `service_role` へ `SET ROLE` できるDB接続である必要があります（ローカルSupabaseでは通常 `postgres` 接続です）。アプリの通常のアイデア・チーム操作はユーザー単位のRLSで制限します。
 
 ## バックエンド
 
@@ -38,7 +40,7 @@ FastAPI は以下の領域を実装しています。
 - チームで承認する仕様書と、同じ承認版から作る3種類のPDF
 - ブロック、通報送信、問い合わせ、規約同意
 
-この変更はバックエンド API と DB を対象にしています。フロント画面の API 接続やユーザー操作の受け入れ確認は別途必要です。ローカル起動で公開・ホスティング環境は作成しません。
+今回の内部設計変更はバックエンド API と DB が対象です。フロントエンドは変更していません。PGlite上で認証ロールを使ったRLSと申請・承認・チーム・チャットのDBフローを確認できます。実Supabaseで2人のアカウントを使う画面操作確認は別途必要です。ローカル起動で公開・ホスティング環境は作成しません。
 
 ## AI の費用とデータ
 
@@ -52,6 +54,6 @@ API は接続先アカウントのクレジット・課金状態を判定でき�
 
 API の主なルートは /api/ideas、/api/ideas/search、/api/me、/api/teams、/api/me/notifications、/api/ai/assist、/api/specifications です。具体的な入力・出力形式は /docs の OpenAPI を参照してください。
 
-新しい DB 変更は supabase/migrations/ に追加します。20261214000000_backend_features.sql がチーム、会話、通知、AI、仕様書、通報、ブロックを追加します。Supabase Storage の画像・PDF バケットは非公開で、閲覧前に API が権限を確認して短時間の署名URLを発行します。
+新しい DB 変更は supabase/migrations/ に追加します。20261214000000_backend_features.sql がチーム、会話、通知、AI、仕様書、通報、ブロックを追加し、20261214140000_api_rls_roles.sql と 20261214150000_grant_api_roles_to_postgres.sql がAPI専用RLSロールとローカル接続ユーザーの切替権限を設定します。RLS回帰テストは `npm run test:idea-rls` で実行します。Supabase Storage の画像・PDF バケットは非公開で、閲覧前に API が権限を確認して短時間の署名URLを発行します。
 
 .env、API キー、DB 接続情報、service role key、VAPID 秘密鍵は Git に追加しないでください。

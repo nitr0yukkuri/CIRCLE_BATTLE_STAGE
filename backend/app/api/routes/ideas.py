@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from psycopg import Connection
 
 from app.core.auth import AuthenticatedUser, get_current_user, get_optional_current_user
-from app.core.database import get_authenticated_db_connection, get_db_connection
+from app.core.database import get_authenticated_db_connection, get_optional_db_connection
 from app.core.pagination import decode_cursor, encode_cursor
 from app.core.config import get_settings
 from app.services.embeddings import delete_stored_embedding, dot_product, parse_vector, stored_vectors
@@ -252,7 +252,7 @@ def get_idea_feed(
     limit: int = Query(default=20, ge=1, le=100),
     sort: Literal["recommended", "new"] = "recommended",
     user: AuthenticatedUser | None = Depends(get_optional_current_user),
-    connection: Connection = Depends(get_db_connection),
+    connection: Connection = Depends(get_optional_db_connection),
 ) -> IdeaPage:
     rows = _select_public_ideas(connection, user.id if user else None)
     if sort == "new":
@@ -344,7 +344,7 @@ def get_idea_by_id(idea_id: str, user: AuthenticatedUser | None, connection: Con
 def get_idea(
     idea_id: UUID,
     user: AuthenticatedUser | None = Depends(get_optional_current_user),
-    connection: Connection = Depends(get_db_connection),
+    connection: Connection = Depends(get_optional_db_connection),
 ) -> dict:
     return get_idea_by_id(str(idea_id), user, connection)
 
