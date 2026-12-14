@@ -55,6 +55,7 @@ button { color: inherit; cursor: pointer; }
 .anonymous-name { white-space: nowrap; }
 .author-identity, .detail-author-identity { display: grid; gap: 1px; line-height: 1.15; white-space: nowrap; }
 .author-role { color: #858a92; font-size: 11px; line-height: 1.2; }
+button.detail-author-identity { padding: 0; border: 0; background: transparent; text-align: left; }
 .idea-time { margin-left: auto; font-size: 11px; }
 .idea-meta .status-badge { margin-left: 0; }
 .status-badge { margin-left: auto; white-space: nowrap; border-radius: 99px; padding: 4px 8px; font-size: 12px; color: var(--green); border: 1px solid #d6eee0; background: var(--green-bg); }
@@ -115,6 +116,7 @@ button { color: inherit; cursor: pointer; }
 .notification-copy { min-width: 0; display: grid; gap: 3px; flex: 1; }
 .notification-copy b { font-size: 14px; font-weight: 650; }
 .notification-copy span { color: #6f737a; font-size: 13px; line-height: 1.45; }
+.notification-reply-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .notification-copy small { color: #9a9da3; font-size: 11px; }
 .unread-dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #62ba8d; }
 .invite-card { padding: 12px 10px; border: 1px solid #e8e9eb; border-radius: 14px; margin: 6px 0 2px; background: white; box-shadow: 0 3px 12px #00000008; }
@@ -385,4 +387,10 @@ button { color: inherit; cursor: pointer; }
 .selected-image-list span { overflow: hidden; flex: 1; text-overflow: ellipsis; white-space: nowrap; }
 .selected-image-list button { display: grid; place-items: center; border: 0; padding: 3px; background: transparent; color: #777b83; }
 .owner-applications .invite-actions { margin: 0; }
+.screen-scroll.scroll-summary { bottom: 0; }
+.summary-text { white-space: pre-wrap; }
+.summary-consent-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.summary-refresh { display: flex; align-items: center; gap: 7px; }
+.restored-reply-actions { margin-top: 0; }
+.search-more { display: block; margin: 14px auto 0; }
 

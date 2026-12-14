@@ -14,7 +14,7 @@ from app.core.database import get_authenticated_db_connection
 from app.core.pagination import decode_cursor, encode_cursor
 
 router = APIRouter(tags=["notifications"])
-NotificationKind = Literal["application", "approval", "invitation", "chat_message"]
+NotificationKind = Literal["application", "approval", "invitation", "chat_message", "reply"]
 
 
 class NotificationItem(BaseModel):
@@ -40,7 +40,7 @@ class SettingChange(BaseModel):
 
 
 class SettingsUpdate(BaseModel):
-    settings: list[SettingChange] = Field(min_length=1, max_length=4)
+    settings: list[SettingChange] = Field(min_length=1, max_length=5)
 
 
 class PushSubscriptionInput(BaseModel):
