@@ -69,6 +69,18 @@ class ProposalReplyResponse(BaseModel):
     created_at: datetime
 
 
+def _require_not_blocked(connection: Connection, user_id: UUID, other_user_id: UUID) -> None:
+    """Blocked users (in either direction) must not interact; pretend the target does not exist."""
+    if user_id == other_user_id:
+        return
+    blocked = connection.execute(
+        "select exists(select 1 from public.blocks where (blocker_id=%s and blocked_id=%s) or (blocker_id=%s and blocked_id=%s)) as yes",
+        (user_id, other_user_id, other_user_id, user_id),
+    ).fetchone()["yes"]
+    if blocked:
+        raise HTTPException(status_code=404, detail="Not found")
+
+
 def _require_proposal_access(connection: Connection, proposal_id: UUID, user_id: UUID | None) -> dict:
     row = connection.execute(
         """
@@ -166,8 +178,17 @@ def get_bookmarks(
             raise HTTPException(status_code=422, detail="Invalid pagination cursor")
         offset = data["offset"]
     rows = connection.execute(
-        _IDEA_SELECT + " join public.bookmarks bm on bm.idea_id=i.id and bm.user_id=%s where i.deleted_at is null group by i.id,p.public_id,p.anonymous_name,bm.created_at order by bm.created_at desc,i.id desc limit 5000",
-        (user.id, user.id, user.id),
+        _IDEA_SELECT
+        + """ join public.bookmarks bm on bm.idea_id=i.id and bm.user_id=%s
+        where i.deleted_at is null
+          and ((i.visibility='public' and i.status in ('recruiting','closed'))
+               or i.author_id=%s
+               or exists (select 1 from public.teams tm join public.team_members mm on mm.team_id=tm.id
+                          where tm.idea_id=i.id and tm.status='active' and mm.user_id=%s and mm.left_at is null))
+          and (i.author_id=%s or not exists (select 1 from public.blocks b
+               where (b.blocker_id=%s and b.blocked_id=i.author_id) or (b.blocker_id=i.author_id and b.blocked_id=%s)))
+        group by i.id,p.public_id,p.anonymous_name,bm.created_at order by bm.created_at desc,i.id desc limit 5000""",
+        (user.id,) * 8,
     ).fetchall()
     page_rows = rows[offset : offset + limit]
     next_cursor = encode_cursor({"offset": offset + limit}) if offset + limit < len(rows) else None
@@ -210,6 +231,7 @@ def create_proposal(
         raise HTTPException(status_code=404, detail="Idea not found")
     if idea["visibility"] != "public" or idea["status"] != "recruiting":
         raise HTTPException(status_code=409, detail="This idea is not accepting proposals")
+    _require_not_blocked(connection, user.id, idea["author_id"])
     row = connection.execute(
         "insert into public.proposals(idea_id,author_id,body) values (%s,%s,%s) returning id::text,body,adopted_at,created_at,updated_at",
         (idea_id, user.id, body.body.strip()),
@@ -318,6 +340,8 @@ def create_reply(
     proposal = _require_proposal_access(connection, proposal_id, user.id)
     if proposal["idea_status"] != "recruiting" or proposal["visibility"] != "public":
         raise HTTPException(status_code=409, detail="This idea is not accepting replies")
+    _require_not_blocked(connection, user.id, proposal["idea_author_id"])
+    _require_not_blocked(connection, user.id, proposal["author_id"])
     row = connection.execute(
         "insert into public.proposal_replies(proposal_id,author_id,body) values (%s,%s,%s) returning id::text,body,created_at",
         (proposal_id,user.id,body.body.strip()),

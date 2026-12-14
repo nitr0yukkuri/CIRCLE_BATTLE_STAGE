@@ -170,7 +170,7 @@ def approve_specification(
     if spec["status"]!="draft":
         return _load_spec(connection,specification_id,user.id)
     connection.execute("insert into public.specification_approvals(specification_id,user_id) values (%s,%s) on conflict do nothing",(specification_id,user.id))
-    counts=connection.execute("select (select count(*)::int from public.team_members where team_id=%s and left_at is null) as members,(select count(*)::int from public.specification_approvals where specification_id=%s) as approvals",(spec["team_id"],specification_id)).fetchone()
+    counts=connection.execute("select (select count(*)::int from public.team_members where team_id=%s and left_at is null) as members,(select count(*)::int from public.specification_approvals a join public.team_members m on m.user_id=a.user_id and m.team_id=%s and m.left_at is null where a.specification_id=%s) as approvals",(spec["team_id"],spec["team_id"],specification_id)).fetchone()
     if counts["members"]>0 and counts["members"]==counts["approvals"]:
         connection.execute("update public.specifications set status='approved',approved_at=now() where id=%s and status='draft'",(specification_id,))
     return _load_spec(connection,specification_id,user.id)

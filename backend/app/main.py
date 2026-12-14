@@ -8,6 +8,7 @@ from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from psycopg import Error as PsycopgError
 from psycopg_pool import ConnectionPool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
@@ -29,6 +30,7 @@ from app.api.routes.users import router as users_router
 from app.core.config import get_settings
 from app.core.database import create_database_pool
 from app.core.errors import (
+    database_exception_handler,
     http_exception_handler,
     unhandled_exception_handler,
     validation_exception_handler,
@@ -77,6 +79,7 @@ app = FastAPI(
     exception_handlers={
         StarletteHTTPException: http_exception_handler,
         RequestValidationError: validation_exception_handler,
+        PsycopgError: database_exception_handler,
         Exception: unhandled_exception_handler,
     },
 )
