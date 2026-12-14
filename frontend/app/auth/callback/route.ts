@@ -20,7 +20,15 @@ export async function GET(request: Request) {
     });
     try {
       const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (!error) return NextResponse.redirect(new URL("/?auth=success", requestUrl.origin));
+      if (!error) {
+        const { data, error: userError } = await supabase.auth.getUser();
+        const email = data.user?.email?.trim() ?? "";
+        if (!userError && /^[^@]+@ecc\.ac\.jp$/i.test(email)) {
+          return NextResponse.redirect(new URL("/?auth=success", requestUrl.origin));
+        }
+        await supabase.auth.signOut();
+        return NextResponse.redirect(new URL("/?auth=domain-error", requestUrl.origin));
+      }
     } catch {
       // Do not expose provider errors or authorization codes in the redirect.
     }

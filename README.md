@@ -1,41 +1,57 @@
-# waku — CIRCLE_BATTLE_STAGE
+# Spark / CIRCLE_BATTLE_STAGE
 
-ECC学生がアイデアを投稿し、共感した仲間とチームを作るWebアプリです。サービス名は waku です。
+ECCのメールアドレス（@ecc.ac.jp）で認証した利用者が、アイデアを投稿し、提案をやり取りし、チームを作るアプリです。教職員・ゲストを区別せず、@ecc.ac.jp で終わるアドレスを許可します。判定はログインコールバック、API、Supabase の RLS に適用します。
 
-## 開発環境
+## ローカル環境
 
-- Node.js 20.9 以上
-- npm 10 以上
-- Docker Desktop（Supabase ローカル環境と API コンテナ用）
-- Next.js / TypeScript / Tailwind CSS / shadcn/ui / TanStack Query
-- FastAPI / Python 3.12 / Pydantic
-- Supabase CLI（PostgreSQL、Auth、Realtime、Storage、pgvector）
+必要なもの:
 
-## 起動
+- Node.js 20.9 以上、npm 10 以上
+- Docker Desktop
+- Python 3.12（API を Docker 外で実行する場合）
 
-1. Docker Desktop を起動し、エンジンが利用可能になるまで待ちます。
-2. リポジトリルートで `npm install` を実行します。
-3. `npm run supabase:start` でローカル Supabase（PostgreSQL、Auth、Realtime、Storage）を起動します。マイグレーションは起動時に適用されます。
-4. `npm run env:local` でローカル Supabase の接続値から、Git 管理外の `.env` と `frontend/.env.local` を生成します。既存のファイルがある場合は上書きしないため、必要に応じて退避してから実行してください。
-5. `npm run api:up` で FastAPI コンテナを起動します。
-6. 別のターミナルで `npm run dev` を実行し、`http://localhost:3000` を開きます。
+初回の起動手順:
 
-API のヘルスチェックは `http://localhost:8000/health`、開発用 OpenAPI は `http://localhost:8000/docs` です。Supabase Studio は既定で `http://127.0.0.1:54323` です。
+1. Docker Desktop を起動します。
+2. リポジトリのルートで npm ci を実行します。
+3. npm run supabase:start でローカル Supabase を起動します。未適用のマイグレーションも適用されます。
+4. npm run env:local でルートの .env と frontend/.env.local を作成します。既存ファイルは上書きされません。
+5. npm run api:up で FastAPI を起動します。
+6. 別のターミナルで npm run dev を実行し、http://localhost:3000 を開きます。
 
-## リポジトリ構成
+API のヘルスチェックは http://localhost:8000/health、開発用 OpenAPI は http://localhost:8000/docs です。停止する場合は npm run api:down と npm run supabase:stop を実行します。
 
-- `frontend/` — Next.js アプリ、waku 画面、共通 UI、Supabase/TanStack Query クライアント
-- `backend/` — FastAPI アプリ、設定、API ルート
-- `supabase/` — ローカル Supabase 設定、DB マイグレーション、開発用 seed
-- `infra/` — API コンテナと CI の基盤
+npm run env:local は、ローカル Supabase から取得した JWT secret、DB URL、公開キー、service role key を Git 管理外のファイルに保存します。service role key は API 用の .env にだけ置き、NEXT_PUBLIC_* 変数には設定しないでください。ローカルで Microsoft ログインを試すには、Supabase のローカル Auth 設定にも Microsoft Entra の値が必要です。
 
-`.env`, `.env.local`, API キー、Supabase service role key は Git に追加しないでください。`.env.example` の秘密値は空で、URL はローカル開発用の例です。
+## バックエンド
 
-Microsoft Entra ID の ECC 学生認証、外部 AI、Web Push は仕様書で未確定事項が残るため、ローカル環境には秘密情報を設定していません。認証プロバイダーの設定前はログイン UI はデモ表示です。
+FastAPI は以下の領域を実装しています。
 
-## 実装状況
+- ECC ドメインの JWT 認証、匿名プロフィール、本人の非公開プロフィール設定
+- アイデアの下書き・公開・編集履歴・削除、タグ、任意の画像アップロード
+- いいね、保存、改善提案、提案への返信・いいね・採用
+- 参加申請、招待と取り消し、チーム編成・管理、追加募集
+- チームチャット、決定事項、スキル、必要な役割、技術選定
+- 通知、通知設定、Web Push の送信キュー
+- キーワード検索、同意した場合の Gemini 意味検索、行動履歴を使う推薦
+- テキストの AI 補助、Gemini から OpenAI への切り替え、テンプレートへのフォールバック
+- チームで承認する仕様書と、同じ承認版から作る3種類のPDF
+- ブロック、通報送信、問い合わせ、規約同意
 
-- `supabase/migrations/` はプロフィールの匿名・非公開分離、アイデア、タグ、画像メタデータ、いいね、保存、提案の初期スキーマと RLS を定義します。
-- FastAPI は `/health` と空の `/api/ideas/feed` を公開する骨組みです。認証検証と各機能 API は未実装です。
-- フロントは既存の waku 画面を含み、投稿・反応は現在デモ用の画面状態です。永続化は未接続です。
-- チーム、リアルタイムチャット、通知、AI、仕様書 PDF、運営機能は次の実装段階です。
+この変更はバックエンド API と DB を対象にしています。フロント画面の API 接続やユーザー操作の受け入れ確認は別途必要です。ローカル起動で公開・ホスティング環境は作成しません。
+
+## AI の費用とデータ
+
+AI は Gemini 3.5 Flash Lite を優先し、利用できない場合は OpenAI GPT-6 Luna に切り替えます。どちらも利用できない場合はテンプレート回答またはキーワード検索に戻ります。ユーザーごとの AI 呼び出し回数は既定で1日5回に制限されています。
+
+API は接続先アカウントのクレジット・課金状態を判定できません。OpenAI API は従量課金になる場合があるため、利用可能な無料クレジットがある場合、または費用を確認した場合にだけ `OPENAI_API_KEY` を設定してください。Gemini もアカウントのプランにより無料枠や料金が異なります。アイデアの画像生成は実装していません。投稿画像は任意です。
+
+投稿者が明示的に許可した場合にだけ、アイデア文を Gemini Embeddings に送って検索用ベクトルを作成します。検索時は /api/ideas/search?semantic=true が外部送信への同意を表します。チームの議論をAIに送るには、チーム全員の個別同意が必要です。意味検索が使えない場合はキーワード検索を続けます。
+
+## API と DB
+
+API の主なルートは /api/ideas、/api/ideas/search、/api/me、/api/teams、/api/me/notifications、/api/ai/assist、/api/specifications です。具体的な入力・出力形式は /docs の OpenAPI を参照してください。
+
+新しい DB 変更は supabase/migrations/ に追加します。20261214000000_backend_features.sql がチーム、会話、通知、AI、仕様書、通報、ブロックを追加します。Supabase Storage の画像・PDF バケットは非公開で、閲覧前に API が権限を確認して短時間の署名URLを発行します。
+
+.env、API キー、DB 接続情報、service role key、VAPID 秘密鍵は Git に追加しないでください。

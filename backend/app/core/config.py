@@ -5,14 +5,33 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    app_name: str = "CIRCLE_BATTLE_STAGE API"
+    app_name: str = "Spark API"
     app_env: Literal["development", "test", "production"] = "development"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     supabase_url: str = ""
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""
+    supabase_jwt_secret: str = ""
+    supabase_jwks_url: str = ""
+    jwt_audience: str = "authenticated"
+    allowed_email_domain: str = "ecc.ac.jp"
     database_url: str = ""
+    gemini_api_key: str = ""
+    openai_api_key: str = ""
+    ai_provider_order: str = "gemini,openai"
+    gemini_model: str = "gemini/gemini-3.5-flash-lite"
+    openai_model: str = "openai/gpt-6-luna"
+    gemini_embedding_model: str = "gemini-embedding-001"
+    ai_daily_limit: int = 5
+    ai_max_output_tokens: int = 1000
+    ai_timeout_seconds: int = 20
+    ai_circuit_threshold: int = 3
+    ai_circuit_open_seconds: int = 120
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:admin@example.invalid"
+    notification_worker_interval_seconds: int = 5
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -24,6 +43,14 @@ class Settings(BaseSettings):
     @property
     def allowed_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def jwt_issuer(self) -> str:
+        return f"{self.supabase_url.rstrip('/')}/auth/v1"
+
+    @property
+    def jwt_keys_url(self) -> str:
+        return self.supabase_jwks_url or f"{self.jwt_issuer}/.well-known/jwks.json"
 
 
 @lru_cache

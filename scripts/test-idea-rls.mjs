@@ -27,8 +27,11 @@ try {
     .replace(/^create index ideas_(?:title|description)_trgm_idx.*;\s*$/gm, '');
   await db.exec(initial);
   await db.exec(await read('supabase/migrations/20261211010000_fix_idea_rls_permissions.sql'));
+  await db.exec(await read('supabase/migrations/20261214000000_backend_features.sql'));
+  await db.exec(await read('supabase/migrations/20261214130000_harden_backend_rls.sql'));
   await db.exec(await read('supabase/tests/idea_rls.sql'));
-  console.log('Idea RLS regression checks passed.');
+  await db.exec(await read('supabase/tests/backend_rls.sql'));
+  console.log('Backend migration and RLS regression checks passed.');
 } finally {
   await db.close();
 }

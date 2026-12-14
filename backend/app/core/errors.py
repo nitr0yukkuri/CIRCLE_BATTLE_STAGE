@@ -5,6 +5,8 @@ from typing import Any
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg import Error as PsycopgError
+from psycopg import errors as pg_errors
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger("spark.api")
@@ -74,3 +76,14 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
         code="internal_error",
         message="An unexpected error occurred",
     )
+
+
+async def database_exception_handler(request: Request, exc: PsycopgError) -> JSONResponse:
+    """Map constraint violations to client errors instead of a blanket 500."""
+    if isinstance(exc, pg_errors.UniqueViolation):
+        return _error_response(request, status_code=409, code="conflict", message="The resource already exists")
+    if isinstance(exc, pg_errors.ForeignKeyViolation):
+        return _error_response(request, status_code=409, code="conflict", message="The request conflicts with related data")
+    if isinstance(exc, (pg_errors.NotNullViolation, pg_errors.CheckViolation, pg_errors.StringDataRightTruncation)):
+        return _error_response(request, status_code=422, code="validation_error", message="Request validation failed")
+    return await unhandled_exception_handler(request, exc)

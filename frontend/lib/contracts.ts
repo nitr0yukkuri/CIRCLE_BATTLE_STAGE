@@ -1,0 +1,109 @@
+export type Page<T> = { items: T[]; next_cursor: string | null; search_mode?: "keyword" | "semantic" | "keyword_fallback" | null };
+
+export type Idea = {
+  id: string;
+  title: string;
+  description: string;
+  background: string | null;
+  tags: string[];
+  image_positions: number[];
+  likes: number;
+  proposals: number;
+  status: "draft" | "recruiting" | "closed" | "archived";
+  max_members: number;
+  created_at: string;
+  updated_at: string;
+  published_at: string | null;
+  author_public_id: string;
+  author_name: string;
+  is_liked: boolean;
+  is_bookmarked: boolean;
+};
+
+export type Proposal = {
+  id: string;
+  body: string;
+  author_name: string;
+  likes: number;
+  liked_by_me: boolean;
+  adopted_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProposalReply = { id: string; body: string; author_name: string; created_at: string };
+export type Application = {
+  id: string;
+  idea_id: string;
+  idea_title?: string;
+  message: string;
+  status: string;
+  created_at: string;
+  user_public_id?: string;
+  user_name?: string;
+};
+export type Invitation = {
+  id: string;
+  team_id: string;
+  idea_title: string;
+  inviter_name: string;
+  message: string;
+  status: string;
+  created_at: string;
+};
+export type Team = {
+  id: string;
+  idea_id: string;
+  idea_title: string;
+  leader_public_id: string;
+  status: string;
+  member_count: number;
+  max_members: number;
+  created_at: string;
+};
+export type TeamMember = {
+  public_id: string;
+  anonymous_name: string;
+  avatar_path: string | null;
+  role: string;
+  joined_at: string;
+};
+export type TeamDetail = Team & { members: TeamMember[] };
+export type TeamMessage = {
+  id: string;
+  sender_public_id: string;
+  sender_name: string;
+  body: string;
+  created_at: string;
+  edited_at: string | null;
+  deleted: boolean;
+};
+export type Notification = {
+  id: string;
+  kind: "application" | "approval" | "invitation" | "chat_message";
+  title: string;
+  body: string;
+  reference_type: string | null;
+  reference_id: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+export type Me = {
+  public_id: string;
+  anonymous_name: string;
+  avatar_path: string | null;
+  username: string | null;
+  full_name: string | null;
+  department: string | null;
+  share_full_name_with_team: boolean;
+  share_department_with_team: boolean;
+  created_at: string;
+};
+export type PublicProfile = {
+  public_id: string;
+  anonymous_name: string;
+  avatar_path: string | null;
+  created_at: string;
+  ideas: Idea[];
+};
+export type Reaction = { active: boolean; count: number };
