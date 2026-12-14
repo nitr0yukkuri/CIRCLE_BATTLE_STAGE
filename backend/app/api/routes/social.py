@@ -7,7 +7,7 @@ from psycopg import Connection
 
 from app.api.routes.ideas import IdeaCard, IdeaPage, _IDEA_SELECT, _load_one, get_idea_by_id
 from app.core.auth import AuthenticatedUser, get_current_user, get_optional_current_user
-from app.core.database import get_authenticated_db_connection, get_db_connection
+from app.core.database import get_authenticated_db_connection, get_optional_db_connection
 from app.core.pagination import decode_cursor, encode_cursor
 from app.services.notifications import enqueue_notification
 from app.services.public_skills import public_skill_names_sql
@@ -236,7 +236,7 @@ def get_bookmarks(
 def list_proposals(
     idea_id: UUID,
     user: AuthenticatedUser | None = Depends(get_optional_current_user),
-    connection: Connection = Depends(get_db_connection),
+    connection: Connection = Depends(get_optional_db_connection),
 ) -> list[dict]:
     _load_one(connection, str(idea_id), user.id if user else None)
     return connection.execute(
@@ -360,7 +360,7 @@ def unlike_proposal(
 def list_replies(
     proposal_id: UUID,
     user: AuthenticatedUser | None = Depends(get_optional_current_user),
-    connection: Connection = Depends(get_db_connection),
+    connection: Connection = Depends(get_optional_db_connection),
 ) -> list[dict]:
     _require_proposal_access(connection, proposal_id, user.id if user else None)
     return connection.execute(

@@ -30,10 +30,34 @@ try {
   await db.exec(await read('supabase/migrations/20261214000000_backend_features.sql'));
   await db.exec(await read('supabase/migrations/20261214120000_retry_anonymous_name_collision.sql'));
   await db.exec(await read('supabase/migrations/20261214130000_harden_backend_rls.sql'));
+  await db.exec(await read('supabase/migrations/20261214140000_api_rls_roles.sql'));
+  await db.exec(await read('supabase/migrations/20261214150000_grant_api_roles_to_postgres.sql'));
+  await db.exec(await read('supabase/migrations/20261214160000_grant_anon_rls_helpers.sql'));
+  const unprotected = await db.query(`
+    select c.relname
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
+    order by c.relname
+  `);
+  if (unprotected.rows.length) {
+    throw new Error(`RLS is disabled for public tables: ${unprotected.rows.map(row => row.relname).join(', ')}`);
+  }
+  const apiRoles = await db.query(`
+    select rolname from pg_roles
+    where rolname in ('spark_api_anon', 'spark_api_authenticated')
+      and (rolcanlogin or rolbypassrls)
+  `);
+  if (apiRoles.rows.length) {
+    throw new Error(`API roles must be NOLOGIN and NOBYPASSRLS: ${apiRoles.rows.map(row => row.rolname).join(', ')}`);
+  }
   await db.exec(await read('supabase/tests/idea_rls.sql'));
   await db.exec(await read('supabase/tests/backend_rls.sql'));
   await db.exec(await read('supabase/tests/profile_alias.sql'));
+  await db.exec(await read('supabase/tests/backend_api_rls.sql'));
   console.log('Backend migration and RLS regression checks passed.');
+} catch (error) {
+  console.error('Backend RLS regression check failed:', error instanceof Error ? error.message : error);
+  process.exitCode = 1;
 } finally {
   await db.close();
 }

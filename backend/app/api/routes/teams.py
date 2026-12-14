@@ -473,9 +473,9 @@ def transfer_leadership(
     member = connection.execute("select exists(select 1 from public.team_members where team_id=%s and user_id=%s and left_at is null) as yes", (team_id,new_leader["user_id"])).fetchone()["yes"]
     if not member:
         raise HTTPException(status_code=404, detail="Team member not found")
+    connection.execute("update public.team_members set role='leader' where team_id=%s and user_id=%s", (team_id,new_leader["user_id"]))
     connection.execute("update public.teams set leader_id=%s where id=%s and leader_id=%s", (new_leader["user_id"],team_id,user.id))
     connection.execute("update public.team_members set role='member' where team_id=%s and user_id=%s", (team_id,user.id))
-    connection.execute("update public.team_members set role='leader' where team_id=%s and user_id=%s", (team_id,new_leader["user_id"]))
     return get_team(team_id,user,connection)
 
 
