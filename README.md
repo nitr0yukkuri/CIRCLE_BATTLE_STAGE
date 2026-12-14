@@ -55,4 +55,3 @@ API の主なルートは /api/ideas、/api/ideas/search、/api/me、/api/teams�
 新しい DB 変更は supabase/migrations/ に追加します。20261214000000_backend_features.sql がチーム、会話、通知、AI、仕様書、通報、ブロックを追加します。Supabase Storage の画像・PDF バケットは非公開で、閲覧前に API が権限を確認して短時間の署名URLを発行します。
 
 .env、API キー、DB 接続情報、service role key、VAPID 秘密鍵は Git に追加しないでください。
-

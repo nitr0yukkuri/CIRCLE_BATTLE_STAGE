@@ -22,4 +22,3 @@
 このリポジトリの標準手順はローカル開発です。新しい有料ホスティング環境を作成しません。Microsoft Entra / Supabase Auth の既存設定や組織契約は別管理です。必要な場合は担当者が現在の利用プランと費用条件を確認してください。
 
 参考: [Supabase の Microsoft ログイン設定](https://supabase.com/docs/guides/auth/social-sign-in/auth-azure)、[Supabase のリダイレクト URL](https://supabase.com/docs/guides/auth/redirect-urls)、[Supabase CLI の status](https://supabase.com/docs/reference/cli/supabase-config)
-

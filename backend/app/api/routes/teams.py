@@ -504,4 +504,3 @@ def update_recruitment(
     elif existing:
         connection.execute("update public.recruitments set status='closed',updated_at=now() where id=%s", (existing["id"],))
     return _team_summary(connection,team_id)
-
