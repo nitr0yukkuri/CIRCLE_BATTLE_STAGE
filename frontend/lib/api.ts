@@ -7,7 +7,12 @@ import type {
 } from "@/lib/contracts";
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+    readonly requestId?: string,
+  ) {
     super(message);
     this.name = "ApiError";
   }
@@ -42,15 +47,14 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     : await response.text().catch(() => "");
 
   if (!response.ok) {
-    const detail = typeof result === "object" && result !== null && "detail" in result
-      ? (result as { detail?: unknown }).detail
-      : undefined;
-    const message = typeof detail === "string"
-      ? detail
+    const body = typeof result === "object" && result !== null ? (result as { error?: { code?: string; message?: string; request_id?: string }; detail?: unknown }) : undefined;
+    const apiMessage = body?.error?.message ?? (typeof body?.detail === "string" ? body.detail : undefined);
+    const message = apiMessage
+      ? apiMessage
       : response.status === 401
         ? "この操作にはログインが必要です。"
         : `API request failed (${response.status})`;
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, body?.error?.code, body?.error?.request_id);
   }
   return result as T;
 }
