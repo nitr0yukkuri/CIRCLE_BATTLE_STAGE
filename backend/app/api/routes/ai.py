@@ -10,6 +10,7 @@ from psycopg_pool import ConnectionPool
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.config import Settings, get_settings
+from app.core.database import run_as_service_role, user_scoped_connection
 from app.core.database import get_authenticated_db_connection
 from app.api.routes.teams import _require_team_member
 from app.services.ai_usage import reserve_daily_request
@@ -211,7 +212,7 @@ def _run_completion(request: AIRequest, user: AuthenticatedUser, pool: Connectio
         return _fallback(request, "no_provider_configured")
 
     team_context = ""
-    with pool.connection() as connection:
+    with user_scoped_connection(pool, user) as connection:
         if request.team_id:
             if not request.team_data_consent:
                 raise HTTPException(status_code=403, detail="Consent is required before sending team content to AI")
@@ -222,8 +223,9 @@ def _run_completion(request: AIRequest, user: AuthenticatedUser, pool: Connectio
     system, prompt = _prompt(request, team_context)
     attempted = 0
     for provider, api_key, model in chain:
-        with pool.connection() as connection:
-            circuit_open = _circuit_open(connection, provider)
+        with user_scoped_connection(pool, user) as connection:
+            with run_as_service_role(connection):
+                circuit_open = _circuit_open(connection, provider)
         if circuit_open:
             continue
         attempted += 1
@@ -263,12 +265,14 @@ def _run_completion(request: AIRequest, user: AuthenticatedUser, pool: Connectio
             if not _is_transient(exc):
                 logger.warning("AI provider stopped provider=%s error_type=%s", provider, type(exc).__name__)
                 continue
-            with pool.connection() as connection:
-                _record_provider_failure(connection, provider, settings)
+            with user_scoped_connection(pool, user) as connection:
+                with run_as_service_role(connection):
+                    _record_provider_failure(connection, provider, settings)
             logger.info("AI provider fallback provider=%s status=%s", provider, getattr(exc, "status_code", None))
             continue
-        with pool.connection() as connection:
-            _record_provider_success(connection, provider)
+        with user_scoped_connection(pool, user) as connection:
+            with run_as_service_role(connection):
+                _record_provider_success(connection, provider)
         return outcome
     return _fallback(request, "providers_unavailable" if attempted else "providers_temporarily_unavailable")
 

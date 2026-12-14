@@ -7,7 +7,7 @@ from psycopg import Connection
 from app.api.routes.ideas import IdeaCard, IdeaPage, _IDEA_SELECT
 from app.core.auth import AuthenticatedUser, get_optional_current_user
 from app.core.config import get_settings
-from app.core.database import get_db_connection
+from app.core.database import get_optional_db_connection
 from app.core.pagination import decode_cursor, encode_cursor
 from app.services.ai_usage import reserve_daily_request
 from app.services.embeddings import (
@@ -94,7 +94,7 @@ def search_ideas(
     limit: int = Query(default=20,ge=1,le=100),
     semantic: bool = False,
     user: AuthenticatedUser | None = Depends(get_optional_current_user),
-    connection: Connection = Depends(get_db_connection),
+    connection: Connection = Depends(get_optional_db_connection),
 ) -> IdeaPage:
     term = q.strip()
     if not term:
