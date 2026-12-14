@@ -6,7 +6,7 @@ import { ArrowLeft, Bell, Bookmark, ChevronDown, ChevronRight, Heart, Home, Mega
 
 type Page = "home" | "search" | "post" | "notifications" | "groups" | "account" | "myPosts" | "savedPosts" | "detail" | "talk" | "summary" | "userProfile" | "login";
 type Idea = { id: number; isOwn: boolean; title: string; description: string; tags: string[]; likes: number; replies: number; status: string; time: string; skill?: string };
-type IdeaReply = { id: string; ideaId?: number; authorId: string; parentId?: string; name: string; message: string; time: string; skill?: string };
+type IdeaReply = { id: string; ideaId: number; authorId: string; parentId?: string; name: string; message: string; time: string; skill?: string };
 
 const startingIdeas: Idea[] = [
   { id: 1, isOwn: true, title: "過去の自分と戦うゲーム", description: "昔の自分と対戦しながら成長できるゲームを作りたい。毎日の記録から、昨日の自分を少しずつ超えていくゲームです。", tags: ["ゲーム", "Unity"], likes: 24, replies: 2, status: "募集中", time: "8時間前" },
@@ -129,32 +129,32 @@ export default function App() {
   const teamMembersToggleRef = useRef<HTMLButtonElement>(null);
   const teamMembersPopoverRef = useRef<HTMLDivElement>(null);
   const activeIdea = ideas.find(idea => idea.id === selectedIdeaId) ?? ideas[0];
-  const replyTarget = replyingToId ? ideaReplies.find(item => item.id === replyingToId) : undefined;
+  const activeReplies = useMemo(() => ideaReplies.filter(item => item.ideaId === selectedIdeaId), [ideaReplies, selectedIdeaId]);
+  const replyTarget = replyingToId ? activeReplies.find(item => item.id === replyingToId) : undefined;
   const replyAvatarColors = useMemo(() => {
     const colors = new Map<string, string>();
     const threadOffset = Math.abs(selectedIdeaId * 5 + 2) % anonymousAvatarPalette.length;
-    ideaReplies.forEach(item => {
+    activeReplies.forEach(item => {
       if (!colors.has(item.authorId)) colors.set(item.authorId, anonymousAvatarPalette[(threadOffset + colors.size) % anonymousAvatarPalette.length]);
     });
     return colors;
-  }, [ideaReplies, selectedIdeaId]);
+  }, [activeReplies, selectedIdeaId]);
   const selfAvatarColor = replyAvatarColors.get("self") ?? anonymousAvatarPalette[(Math.abs(selectedIdeaId * 5 + 2) + replyAvatarColors.size) % anonymousAvatarPalette.length];
   const repliesByParent = useMemo(() => {
     const grouped = new Map<string | null, IdeaReply[]>();
-    ideaReplies.forEach(item => {
+    activeReplies.forEach(item => {
       const parentId = item.parentId ?? null;
       const siblings = grouped.get(parentId) ?? [];
       siblings.push(item);
       grouped.set(parentId, siblings);
     });
     return grouped;
-  }, [ideaReplies]);
+  }, [activeReplies]);
   const userRootReplyCounts = useMemo(() => {
     const counts = new Map<number, number>();
     ideaReplies.forEach(item => {
       if (item.authorId === "self" && !item.parentId) {
-        const ideaId = item.ideaId ?? startingIdeas[0].id;
-        counts.set(ideaId, (counts.get(ideaId) ?? 0) + 1);
+        counts.set(item.ideaId, (counts.get(item.ideaId) ?? 0) + 1);
       }
     });
     return counts;
