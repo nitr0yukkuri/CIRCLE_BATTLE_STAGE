@@ -13,7 +13,7 @@ _SAFE_MODEL = re.compile(r"^[a-z0-9-]+$")
 
 
 class EmbeddingUnavailable(Exception):
-    """The free Gemini embedding service is missing or temporarily unavailable."""
+    """The Gemini embedding service is missing or temporarily unavailable."""
 
 
 def request_embedding(text: str, task_type: str, settings: Settings | None = None) -> list[float]:

@@ -198,7 +198,7 @@ create table public.ai_usage_daily (
   primary key (user_id, usage_date)
 );
 create table public.ai_provider_circuit (
-  provider text primary key check (provider in ('gemini', 'openai', 'groq')),
+  provider text primary key check (provider in ('gemini', 'openai')),
   failure_count smallint not null default 0,
   open_until timestamptz,
   updated_at timestamptz not null default now()

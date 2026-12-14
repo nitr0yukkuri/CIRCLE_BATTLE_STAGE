@@ -18,10 +18,10 @@ class Settings(BaseSettings):
     allowed_email_domain: str = "ecc.ac.jp"
     database_url: str = ""
     gemini_api_key: str = ""
-    groq_api_key: str = ""
-    ai_provider_order: str = "gemini,groq"
+    openai_api_key: str = ""
+    ai_provider_order: str = "gemini,openai"
     gemini_model: str = "gemini/gemini-3.5-flash-lite"
-    groq_model: str = "groq/qwen/qwen3.8-27b"
+    openai_model: str = "openai/gpt-6-luna"
     gemini_embedding_model: str = "gemini-embedding-001"
     ai_daily_limit: int = 5
     ai_max_output_tokens: int = 1000

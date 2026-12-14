@@ -17,7 +17,7 @@ logger = logging.getLogger("spark.ai")
 router = APIRouter(tags=["AI assistance"])
 
 AITask = Literal["idea_refine", "improvements", "technology_compare", "skills_gap", "discussion_summary"]
-AIProvider = Literal["gemini", "groq"]
+AIProvider = Literal["gemini", "openai"]
 
 
 class AIRequest(BaseModel):
@@ -66,16 +66,16 @@ class AIConsentUpdate(BaseModel):
 def _provider_chain(settings: Settings) -> list[tuple[str, str, str]]:
     keys = {
         "gemini": settings.gemini_api_key,
-        "groq": settings.groq_api_key,
+        "openai": settings.openai_api_key,
     }
     models = {
         "gemini": settings.gemini_model,
-        "groq": settings.groq_model,
+        "openai": settings.openai_model,
     }
     order = [item.strip().lower() for item in settings.ai_provider_order.split(",") if item.strip()]
     chain: list[tuple[str, str, str]] = []
     for name in order:
-        if name in ("gemini", "groq") and keys[name] and models[name]:
+        if name in ("gemini", "openai") and keys[name] and models[name]:
             chain.append((name,keys[name],models[name]))
     return chain
 
@@ -184,14 +184,14 @@ def _run_completion(request: AIRequest, user: AuthenticatedUser, connection: Con
     settings=get_settings()
     chain=_provider_chain(settings)
     if not chain:
-        return _fallback(request,"no_free_provider_configured")
+        return _fallback(request,"no_provider_configured")
     team_context=""
     if request.team_id:
         if not request.team_data_consent:
             raise HTTPException(status_code=403,detail="Consent is required before sending team content to AI")
         team_context=_team_context(connection,request.team_id,user.id)
     if not reserve_daily_request(connection,user.id,settings.ai_daily_limit):
-        return _fallback(request,"daily_free_limit_reached")
+        return _fallback(request,"daily_ai_limit_reached")
     system,prompt=_prompt(request,team_context)
     attempted=0
     for provider,api_key,model in chain:
@@ -199,15 +199,20 @@ def _run_completion(request: AIRequest, user: AuthenticatedUser, connection: Con
             continue
         attempted+=1
         try:
+            provider_options = (
+                {"max_completion_tokens": settings.ai_max_output_tokens, "reasoning_effort": "none"}
+                if provider == "openai"
+                else {"max_tokens": settings.ai_max_output_tokens}
+            )
             response=completion(
                 model=model,
                 api_key=api_key,
                 messages=[{"role":"system","content":system},{"role":"user","content":prompt}],
-                max_tokens=settings.ai_max_output_tokens,
                 temperature=0.3,
                 timeout=settings.ai_timeout_seconds,
                 num_retries=0,
                 drop_params=True,
+                **provider_options,
             )
             choice=response.choices[0]
             message=choice.message
@@ -222,13 +227,13 @@ def _run_completion(request: AIRequest, user: AuthenticatedUser, connection: Con
                 result=AIOutput.model_validate_json(content)
             except Exception:
                 logger.warning("AI response failed schema validation provider=%s",provider)
-                return _fallback(request,"invalid_model_response")
+                continue
             _record_provider_success(connection,provider)
             return AIResponse(result=result,provider=provider,fallback=False)
         except Exception as exc:
             if not _is_transient(exc):
                 logger.warning("AI provider stopped provider=%s error_type=%s",provider,type(exc).__name__)
-                break
+                continue
             _record_provider_failure(connection,provider,settings)
             logger.info("AI provider fallback provider=%s status=%s",provider,getattr(exc,"status_code",None))
     return _fallback(request,"providers_unavailable" if attempted else "providers_temporarily_unavailable")

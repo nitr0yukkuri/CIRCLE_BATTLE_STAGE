@@ -44,7 +44,7 @@ def create_idea_embedding(
     require_embedding_table(connection)
     settings = get_settings()
     if not reserve_daily_request(connection,user.id,settings.ai_daily_limit):
-        raise HTTPException(status_code=429,detail="The daily free AI request limit has been reached")
+        raise HTTPException(status_code=429,detail="The daily AI request limit has been reached")
     text = f"{idea['title']}\n{idea['description']}\n{idea['background'] or ''}"
     try:
         vector = request_embedding(text,"RETRIEVAL_DOCUMENT",settings)
