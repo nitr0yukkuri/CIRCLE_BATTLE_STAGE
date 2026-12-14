@@ -16,6 +16,7 @@ export type Idea = {
   published_at: string | null;
   author_public_id: string;
   author_name: string;
+  author_skills?: string[];
   is_liked: boolean;
   is_bookmarked: boolean;
 };
@@ -24,6 +25,7 @@ export type Proposal = {
   id: string;
   body: string;
   author_name: string;
+  author_skills?: string[];
   likes: number;
   liked_by_me: boolean;
   adopted_at: string | null;
@@ -31,7 +33,7 @@ export type Proposal = {
   updated_at: string;
 };
 
-export type ProposalReply = { id: string; body: string; author_name: string; created_at: string };
+export type ProposalReply = { id: string; body: string; author_name: string; author_skills?: string[]; created_at: string };
 export type Application = {
   id: string;
   idea_id: string;
@@ -41,6 +43,7 @@ export type Application = {
   created_at: string;
   user_public_id?: string;
   user_name?: string;
+  user_skills?: string[];
 };
 export type Invitation = {
   id: string;
@@ -65,6 +68,7 @@ export type TeamMember = {
   public_id: string;
   anonymous_name: string;
   avatar_path: string | null;
+  full_name: string | null;
   role: string;
   joined_at: string;
 };
@@ -80,7 +84,7 @@ export type TeamMessage = {
 };
 export type Notification = {
   id: string;
-  kind: "application" | "approval" | "invitation" | "chat_message";
+  kind: "application" | "approval" | "invitation" | "chat_message" | "reply";
   title: string;
   body: string;
   reference_type: string | null;
@@ -104,6 +108,7 @@ export type PublicProfile = {
   anonymous_name: string;
   avatar_path: string | null;
   created_at: string;
+  skills?: string[];
   ideas: Idea[];
 };
 export type Reaction = { active: boolean; count: number };
