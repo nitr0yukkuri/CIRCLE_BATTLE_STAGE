@@ -27,6 +27,15 @@ class ApplicationResponse(BaseModel):
     created_at: datetime
 
 
+class MyApplicationResponse(BaseModel):
+    id: str
+    idea_id: str
+    idea_title: str
+    message: str
+    status: str
+    created_at: datetime
+
+
 class InvitationCreate(BaseModel):
     invitee_public_id: UUID
     message: str = Field(default="", max_length=1000)
@@ -185,6 +194,25 @@ def apply_to_idea(
     if should_notify and row["status"] == "pending":
         enqueue_notification(connection,user_id=str(idea["author_id"]),kind="application",title="新しい参加希望",body=f"{applicant['anonymous_name']}さんから参加申請が届きました。",reference_type="idea",reference_id=str(idea_id))
     return {"id":row["id"],"idea_id":row["idea_id"],"user_public_id":applicant["public_id"],"user_name":applicant["anonymous_name"],"message":row["message"],"status":row["status"],"created_at":row["created_at"]}
+
+
+@router.get("/me/applications", response_model=list[MyApplicationResponse])
+def my_applications(
+    user: AuthenticatedUser = Depends(get_current_user),
+    connection: Connection = Depends(get_authenticated_db_connection),
+) -> list[dict]:
+    return connection.execute(
+        """
+        select a.id::text, a.idea_id::text, i.title as idea_title,
+               a.message, a.status, a.created_at
+        from public.applications a
+        join public.ideas i on i.id = a.idea_id
+        where a.user_id = %s
+        order by a.created_at desc, a.id desc
+        limit 100
+        """,
+        (user.id,),
+    ).fetchall()
 
 
 @router.get("/ideas/{idea_id}/applications", response_model=list[ApplicationResponse])
