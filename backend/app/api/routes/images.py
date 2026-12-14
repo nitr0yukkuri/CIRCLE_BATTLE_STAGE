@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel
 from psycopg import Connection
 
@@ -56,7 +56,7 @@ def create_idea_image_upload_url(
 @router.get("/ideas/{idea_id}/images/{position}/signed-url",response_model=ImageReadUrlResponse)
 def get_idea_image_url(
     idea_id: UUID,
-    position: int=Query(ge=0,le=4),
+    position: int=Path(ge=0,le=4),
     user: AuthenticatedUser|None=Depends(get_optional_current_user),
     connection: Connection=Depends(get_db_connection),
 ) -> dict:

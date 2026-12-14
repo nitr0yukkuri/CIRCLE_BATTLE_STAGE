@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app --home-dir /app app
-RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-cjk \
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-cjk libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 # requirements.txt must include uvicorn and the application dependencies.
