@@ -48,6 +48,15 @@ insert into public.proposals (id, idea_id, author_id, body) values
 insert into public.proposal_replies (proposal_id, author_id, body)
   select id, '10000000-0000-0000-0000-000000000001', 'fixture' from public.proposals
   where id::text like '40000000-0000-0000-0000-00000000000%';
+insert into public.teams (id,idea_id,leader_id) values
+  ('50000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001'),
+  ('50000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002');
+insert into public.team_members (team_id,user_id,role) values
+  ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','leader'),
+  ('50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','leader');
+insert into public.messages (id,team_id,sender_id,body) values
+  ('60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','own team'),
+  ('60000000-0000-0000-0000-000000000002','50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','other team');
 
 set local role anon;
 select pg_temp.assert_count((select count(*) from public.idea_tags where idea_id::text like '20000000-0000-0000-0000-00000000000%'), 2, 'anonymous public tags');
@@ -55,13 +64,19 @@ select pg_temp.assert_count((select count(*) from public.proposals where id::tex
 select pg_temp.assert_count((select count(*) from public.proposal_replies where proposal_id::text like '40000000-0000-0000-0000-00000000000%'), 2, 'anonymous public replies');
 select pg_temp.assert_denied('select author_id from public.ideas', 'anonymous author IDs');
 select pg_temp.assert_denied('select deleted_at from public.ideas', 'anonymous deleted timestamps');
+select pg_temp.assert_denied('select * from public.messages', 'anonymous team chat');
 
 reset role;
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
-select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","email":"tester@ecc.ac.jp"}', true);
 set local role authenticated;
 select pg_temp.assert_count((select count(*) from public.idea_versions where idea_id::text like '20000000-0000-0000-0000-00000000000%'), 1, 'own versions only');
 select pg_temp.assert_count((select count(*) from public.idea_images where idea_id::text like '20000000-0000-0000-0000-00000000000%'), 1, 'own images only');
+select pg_temp.assert_count((select count(*) from public.teams where id='50000000-0000-0000-0000-000000000001'), 1, 'own team read');
+select pg_temp.assert_count((select count(*) from public.teams where id='50000000-0000-0000-0000-000000000002'), 0, 'other team hidden');
+select pg_temp.assert_count((select count(*) from public.messages where team_id='50000000-0000-0000-0000-000000000001'), 1, 'own team messages');
+select pg_temp.assert_count((select count(*) from public.messages where team_id='50000000-0000-0000-0000-000000000002'), 0, 'other team messages hidden');
+select pg_temp.assert_denied($sql$insert into public.messages(team_id,sender_id,body) values ('50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','blocked')$sql$, 'other team message insert');
 select pg_temp.assert_count((select count(*) from public.idea_tags where idea_id = '20000000-0000-0000-0000-000000000002'), 1, 'own private tags');
 select pg_temp.assert_count((select count(*) from public.idea_tags where idea_id = '20000000-0000-0000-0000-000000000003'), 0, 'other private tags');
 insert into public.idea_tags (idea_id, tag_id) values ('20000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002');

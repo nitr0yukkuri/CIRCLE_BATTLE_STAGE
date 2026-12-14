@@ -59,6 +59,7 @@ const rootEnv = applyValues(resolve(projectRoot, ".env.example"), {
   SUPABASE_ANON_KEY: values.ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY: values.SERVICE_ROLE_KEY,
   DATABASE_URL: values.DB_URL.replace("127.0.0.1", "host.docker.internal"),
+  SUPABASE_JWT_SECRET: values.JWT_SECRET ?? "",
 });
 const frontendEnv = applyValues(resolve(projectRoot, "frontend", ".env.example"), {
   NEXT_PUBLIC_SUPABASE_URL: values.API_URL,

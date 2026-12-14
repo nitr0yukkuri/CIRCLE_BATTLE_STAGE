@@ -125,6 +125,7 @@ export default function App() {
     const url = new URL(window.location.href);
     const result = url.searchParams.get("auth");
     if (result === "error") { setAuthError("ログインできませんでした。もう一度お試しください。"); setPage("login"); }
+    if (result === "domain-error") { setAuthError("@ecc.ac.jp のメールアドレスでログインしてください。"); setPage("login"); }
     if (result === "success") setPage("account");
     if (result) { url.searchParams.delete("auth"); window.history.replaceState(null, "", url.pathname + url.search + url.hash); }
   }, []);
