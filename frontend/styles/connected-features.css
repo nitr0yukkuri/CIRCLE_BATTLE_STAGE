@@ -1,0 +1,47 @@
+
+
+/* Styles for API-backed profile, application, proposal and image flows. */
+.anonymous-profile-copy .anonymous-label { color: #8b8f97; font-size: 10px; }
+.anonymous-profile-copy p { max-width: 260px; margin: 0; color: #777b83; font-size: 11px; line-height: 1.7; }
+.anonymous-profile-section { width: 100%; display: grid; gap: 10px; margin-top: 26px; padding: 15px; border: 1px solid #e4e6e9; border-radius: 14px; background: white; text-align: left; }
+.anonymous-profile-section b { font-size: 11px; }
+.anonymous-profile-section span { color: #6b7078; font-size: 11px; }
+.anonymous-profile-section button { border: 0; padding: 0; background: transparent; color: #565b63; text-align: left; font-size: 11px; }
+.loading-state { padding: 24px 8px; color: #747982; text-align: center; font-size: 12px; }
+.muted-copy { color: #838790; font-size: 11px; }
+.application-list, .owner-applications { display: grid; gap: 9px; }
+.owner-applications { margin-top: 22px; }
+.application-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid #e4e6e9; border-radius: 14px; background: #fff; }
+.application-row > button:first-child, .application-row > div:first-child { min-width: 0; display: grid; gap: 5px; border: 0; padding: 0; background: transparent; text-align: left; }
+.application-row b { font-size: 11px; }
+.application-row span, .application-row small { color: #777b83; font-size: 10px; line-height: 1.5; }
+.application-row .decline-button { flex: 0 0 auto; }
+.proposal-actions { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.proposal-actions .reply-action { width: auto; }
+.proposal-thread { display: grid; gap: 9px; margin-top: 10px; padding: 10px; border-left: 2px solid #e6e8ed; }
+.proposal-thread > small { color: #838790; font-size: 10px; }
+.proposal-thread-reply { display: flex; align-items: flex-start; gap: 8px; color: #555a62; font-size: 10px; line-height: 1.5; }
+.proposal-thread-reply .avatar { flex: 0 0 auto; }
+.proposal-thread-reply b { color: #292b30; }
+.notification-card { color: inherit; text-align: left; }
+.invite-main { width: 100%; border: 0; padding: 0; background: transparent; text-align: left; }
+.detail-stats button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: #747982; font-size: 12px; }
+.detail-stats button.liked { color: #d84c62; }
+.detail-stats button.saved { color: #3048a4; }
+.status-badge.status-closed { border-color: #e2e4e7; background: #f1f2f4; color: #777b83; }
+.idea-image-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 7px; margin: 9px 0; overflow: hidden; border-radius: 13px; }
+.idea-image-gallery img { width: 100%; max-height: 260px; aspect-ratio: 1.25 / 1; object-fit: cover; border-radius: 11px; background: #f2f3f5; }
+.upload-panel > span:nth-child(2) { display: grid; gap: 4px; flex: 1; }
+.upload-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: #f3f4f6; }
+.upload-plus { color: #666b74; font-size: 21px; }
+.selected-image-list { display: grid; gap: 6px; margin: -8px 0 15px; }
+.selected-image-list > div { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 9px; background: #f2f3f5; color: #555a62; font-size: 10px; }
+.selected-image-list span { overflow: hidden; flex: 1; text-overflow: ellipsis; white-space: nowrap; }
+.selected-image-list button { display: grid; place-items: center; border: 0; padding: 3px; background: transparent; color: #777b83; }
+.owner-applications .invite-actions { margin: 0; }
+.screen-scroll.scroll-summary { bottom: 0; }
+.summary-text { white-space: pre-wrap; }
+.summary-consent-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.summary-refresh { display: flex; align-items: center; gap: 7px; }
+.restored-reply-actions { margin-top: 0; }
+.search-more { display: block; margin: 14px auto 0; }

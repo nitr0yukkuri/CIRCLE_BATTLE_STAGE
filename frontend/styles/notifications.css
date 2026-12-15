@@ -1,0 +1,24 @@
+
+.notification-copy { min-width: 0; display: grid; gap: 3px; flex: 1; }
+.notification-copy b { font-size: 14px; font-weight: 650; }
+.notification-copy span { color: #6f737a; font-size: 13px; line-height: 1.45; }
+.notification-reply-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.notification-copy small { color: #9a9da3; font-size: 11px; }
+.unread-dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #62ba8d; }
+.invite-card { padding: 12px 10px; border: 1px solid #e8e9eb; border-radius: 14px; margin: 6px 0 2px; background: white; box-shadow: 0 3px 12px #00000008; }
+.invite-main { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.invite-main > span:last-child { min-width: 0; display: grid; gap: 3px; }
+.invite-main b { font-size: 14px; }
+.invite-main small { font-size: 12px; color: #777b83; }
+.invite-main em { color: #4c5056; font-size: 13px; font-style: normal; }
+.invite-actions { display: flex; gap: 8px; margin: 12px 0 0 45px; }
+.accept-button, .decline-button { min-width: 80px; min-height: 30px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+.accept-button { border: 0; background: #171719; color: white; }
+.decline-button { border: 1px solid #dedfe2; background: white; color: #64676e; }
+.responded-note { margin: 12px 0 0 45px; font-size: 13px; color: #6a7076; }
+.responded-note.accepted { color: var(--green); }
+.group-summary { padding: 14px; border-radius: 20px; border: 1px solid var(--border); background: #fff; box-shadow: 0 4px 14px #0000000a; }
+.group-summary-top { display: flex; align-items: center; gap: 9px; }
+.large-mark { width: 43px; height: 43px; font-size: 18px; }
+.group-count { color: #7d8188; font-size: 12px; }
+.group-summary-top .icon-button { margin-left: auto; color: #797c83; font-size: 12px; }

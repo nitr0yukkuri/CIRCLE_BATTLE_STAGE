@@ -1,0 +1,18 @@
+
+.group-title { width: 100%; border: 0; background: transparent; margin-top: 13px; display: flex; align-items: center; justify-content: space-between; text-align: left; font-size: 17px; font-weight: 650; }
+.group-title svg { transform: rotate(180deg); color: #8a8d93; }
+.group-summary p { margin: 5px 0 13px; color: #7b7e85; font-size: 13px; }
+.group-talk-button { width: 100%; min-height: 37px; font-size: 14px; }
+.section-heading { margin: 20px 1px 9px; display: flex; align-items: center; gap: 7px; }
+.section-heading h2 { margin: 0; font-size: 15px; }
+.section-heading button { margin-left: auto; border: 0; background: transparent; color: #777b82; font-size: 12px; }
+.muted-count { color: #999ca2; font-size: 13px; }
+.conversation-preview { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid #eceef0; background: white; text-align: left; }
+.preview-body { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.preview-body b { font-size: 13px; }
+.preview-body span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #777b82; font-size: 12px; }
+.conversation-preview time { align-self: flex-start; color: #9b9ea4; font-size: 11px; }
+.compact-group { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 4px; border: 0; border-top: 1px solid #eee; background: white; text-align: left; }
+.compact-group > span:nth-child(2) { display: grid; gap: 4px; flex: 1; }
+.compact-group b { font-size: 13px; }
+.compact-group small { color: #888c93; font-size: 12px; }
