@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,7 +18,10 @@ class Settings(BaseSettings):
     supabase_jwks_url: str = ""
     jwt_audience: str = "authenticated"
     allowed_email_domain: str = "ecc.ac.jp"
-    database_url: str = ""
+    database_url: str = Field(
+        default="",
+        validation_alias=AliasChoices("DATABASE_URL", "POSTGRES_URL", "database_url"),
+    )
     gemini_api_key: str = ""
     openai_api_key: str = ""
     ai_provider_order: str = "gemini,openai"
