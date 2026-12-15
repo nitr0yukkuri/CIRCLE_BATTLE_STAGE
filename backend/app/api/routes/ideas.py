@@ -12,6 +12,7 @@ from app.core.database import get_authenticated_db_connection, get_optional_db_c
 from app.core.pagination import decode_cursor, encode_cursor
 from app.core.config import get_settings
 from app.services.embeddings import delete_stored_embedding, dot_product, parse_vector, stored_vectors
+from app.services.public_skills import public_skill_names_sql
 
 router = APIRouter(prefix="/ideas", tags=["ideas"])
 
@@ -72,6 +73,7 @@ class IdeaCard(BaseModel):
     published_at: datetime | None
     author_public_id: str
     author_name: str
+    author_skills: list[str] = Field(default_factory=list)
     is_liked: bool = False
     is_bookmarked: bool = False
 
@@ -82,12 +84,13 @@ class IdeaPage(BaseModel):
     search_mode: Literal["keyword","semantic","keyword_fallback"] | None = None
 
 
-_IDEA_SELECT = """
+_IDEA_SELECT = f"""
 select i.id::text as id, i.title, i.description, i.background, i.status,
        i.max_members, i.created_at, i.updated_at, i.published_at,
        p.public_id::text as author_public_id, p.anonymous_name as author_name,
-       coalesce(array_agg(distinct t.name) filter (where t.name is not null), '{}') as tags,
-       coalesce(array_agg(distinct ii.position) filter (where ii.position is not null), '{}') as image_positions,
+       {public_skill_names_sql("i.author_id")} as author_skills,
+       coalesce(array_agg(distinct t.name) filter (where t.name is not null), '{{}}') as tags,
+       coalesce(array_agg(distinct ii.position) filter (where ii.position is not null), '{{}}') as image_positions,
        count(distinct l.user_id)::int as likes,
        count(distinct pr.id)::int as proposals,
        exists(select 1 from public.likes mine where mine.idea_id=i.id and mine.user_id=%s) as is_liked,

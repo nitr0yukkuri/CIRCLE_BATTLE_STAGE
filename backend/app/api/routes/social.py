@@ -10,6 +10,7 @@ from app.core.auth import AuthenticatedUser, get_current_user, get_optional_curr
 from app.core.database import get_authenticated_db_connection, get_optional_db_connection
 from app.core.pagination import decode_cursor, encode_cursor
 from app.services.notifications import enqueue_notification
+from app.services.public_skills import public_skill_names_sql
 
 router = APIRouter(tags=["social"])
 
@@ -56,6 +57,7 @@ class ProposalResponse(BaseModel):
     id: str
     body: str
     author_name: str
+    author_skills: list[str] = Field(default_factory=list)
     likes: int
     liked_by_me: bool
     adopted_at: datetime | None
@@ -67,6 +69,7 @@ class ProposalReplyResponse(BaseModel):
     id: str
     body: str
     author_name: str
+    author_skills: list[str] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -100,6 +103,39 @@ def _require_proposal_access(connection: Connection, proposal_id: UUID, user_id:
     if not (is_public or is_owner or row["is_member"]):
         raise HTTPException(status_code=404, detail="Proposal not found")
     return row
+
+
+def _reply_author(connection: Connection, user_id: UUID) -> dict:
+    return connection.execute(
+        f"""
+        select p.anonymous_name as author_name,{public_skill_names_sql("p.user_id")} as author_skills
+        from public.profiles p where p.user_id=%s
+        """,
+        (user_id,),
+    ).fetchone()
+
+
+def _notify_reply(
+    connection: Connection,
+    *,
+    actor_id: UUID,
+    recipient_id: UUID,
+    idea_id: UUID,
+    idea_title: str,
+    body: str,
+) -> None:
+    if actor_id == recipient_id:
+        return
+    preview = body if len(body) <= 500 else body[:499] + "…"
+    enqueue_notification(
+        connection,
+        user_id=str(recipient_id),
+        kind="reply",
+        title=f"{idea_title}への返信",
+        body=preview,
+        reference_type="idea",
+        reference_id=str(idea_id),
+    )
 
 
 @router.put("/ideas/{idea_id}/likes", response_model=ReactionResponse)
@@ -204,8 +240,9 @@ def list_proposals(
 ) -> list[dict]:
     _load_one(connection, str(idea_id), user.id if user else None)
     return connection.execute(
-        """
+        f"""
         select p.id::text as id,p.body,pr.anonymous_name as author_name,
+               {public_skill_names_sql("p.author_id")} as author_skills,
                count(distinct pl.user_id)::int as likes,
                exists(select 1 from public.proposal_likes own where own.proposal_id=p.id and own.user_id=%s) as liked_by_me,
                p.adopted_at,p.created_at,p.updated_at
@@ -237,18 +274,11 @@ def create_proposal(
         "insert into public.proposals(idea_id,author_id,body) values (%s,%s,%s) returning id::text,body,adopted_at,created_at,updated_at",
         (idea_id, user.id, body.body.strip()),
     ).fetchone()
-    alias = connection.execute("select anonymous_name from public.profiles where user_id=%s", (user.id,)).fetchone()
-    if idea["author_id"] != user.id:
-        enqueue_notification(
-            connection,
-            user_id=str(idea["author_id"]),
-            kind="chat_message",
-            title="あなたのアイデアに提案が届きました",
-            body=f"「{idea['title']}」に新しい提案が届きました。",
-            reference_type="idea",
-            reference_id=str(idea_id),
-        )
-    return {**row, "author_name": alias["anonymous_name"], "likes": 0, "liked_by_me": False}
+    _notify_reply(
+        connection, actor_id=user.id, recipient_id=idea["author_id"],
+        idea_id=idea_id, idea_title=idea["title"], body=row["body"],
+    )
+    return {**row, **_reply_author(connection, user.id), "likes": 0, "liked_by_me": False}
 
 
 @router.patch("/proposals/{proposal_id}", response_model=ProposalResponse)
@@ -265,9 +295,8 @@ def update_proposal(
         "update public.proposals set body=%s,updated_at=now() where id=%s returning id::text,body,adopted_at,created_at,updated_at",
         (body.body.strip(), proposal_id),
     ).fetchone()
-    alias = connection.execute("select anonymous_name from public.profiles where user_id=%s", (user.id,)).fetchone()
     count = connection.execute("select count(*)::int as n from public.proposal_likes where proposal_id=%s", (proposal_id,)).fetchone()["n"]
-    return {**row, "author_name": alias["anonymous_name"], "likes": count,
+    return {**row, **_reply_author(connection, user.id), "likes": count,
             "liked_by_me": bool(connection.execute("select exists(select 1 from public.proposal_likes where proposal_id=%s and user_id=%s) as yes", (proposal_id, user.id)).fetchone()["yes"])}
 
 
@@ -298,9 +327,8 @@ def adopt_proposal(
         "update public.proposals set adopted_at=now() where id=%s returning id::text,body,adopted_at,created_at,updated_at",
         (proposal_id,),
     ).fetchone()
-    author = connection.execute("select pr.anonymous_name from public.profiles pr join public.proposals p on p.author_id=pr.user_id where p.id=%s", (proposal_id,)).fetchone()
     count = connection.execute("select count(*)::int as n from public.proposal_likes where proposal_id=%s", (proposal_id,)).fetchone()["n"]
-    return {**row,"author_name":author["anonymous_name"],"likes":count,
+    return {**row, **_reply_author(connection, proposal["author_id"]), "likes": count,
             "liked_by_me":bool(connection.execute("select exists(select 1 from public.proposal_likes where proposal_id=%s and user_id=%s) as yes", (proposal_id,user.id)).fetchone()["yes"])}
 
 
@@ -336,7 +364,13 @@ def list_replies(
 ) -> list[dict]:
     _require_proposal_access(connection, proposal_id, user.id if user else None)
     return connection.execute(
-        "select r.id::text as id,r.body,p.anonymous_name as author_name,r.created_at from public.proposal_replies r join public.profiles p on p.user_id=r.author_id where r.proposal_id=%s order by r.created_at,r.id",
+        f"""
+        select r.id::text as id,r.body,p.anonymous_name as author_name,r.created_at,
+               {public_skill_names_sql("r.author_id")} as author_skills
+        from public.proposal_replies r
+        join public.profiles p on p.user_id=r.author_id
+        where r.proposal_id=%s order by r.created_at,r.id
+        """,
         (proposal_id,),
     ).fetchall()
 
@@ -357,16 +391,8 @@ def create_reply(
         "insert into public.proposal_replies(proposal_id,author_id,body) values (%s,%s,%s) returning id::text,body,created_at",
         (proposal_id,user.id,body.body.strip()),
     ).fetchone()
-    alias = connection.execute("select anonymous_name from public.profiles where user_id=%s", (user.id,)).fetchone()
-    recipients = {proposal["idea_author_id"], proposal["author_id"]} - {user.id}
-    for recipient_id in recipients:
-        enqueue_notification(
-            connection,
-            user_id=str(recipient_id),
-            kind="chat_message",
-            title="アイデアに返信が届きました",
-            body=f"{alias['anonymous_name']}さんが「{proposal['idea_title']}」の提案に返信しました。",
-            reference_type="idea",
-            reference_id=str(proposal["idea_id"]),
-        )
-    return {**row,"author_name":alias["anonymous_name"]}
+    _notify_reply(
+        connection, actor_id=user.id, recipient_id=proposal["author_id"],
+        idea_id=proposal["idea_id"], idea_title=proposal["idea_title"], body=row["body"],
+    )
+    return {**row, **_reply_author(connection, user.id)}

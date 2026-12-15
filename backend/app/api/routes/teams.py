@@ -9,6 +9,7 @@ from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.database import get_authenticated_db_connection
 from app.core.pagination import decode_cursor, encode_cursor
 from app.services.notifications import enqueue_notification
+from app.services.public_skills import public_skill_names_sql
 
 router = APIRouter(tags=["teams"])
 
@@ -22,6 +23,7 @@ class ApplicationResponse(BaseModel):
     idea_id: str
     user_public_id: str
     user_name: str
+    user_skills: list[str] = Field(default_factory=list)
     message: str
     status: str
     created_at: datetime
@@ -200,10 +202,16 @@ def apply_to_idea(
             row = existing
         else:
             raise HTTPException(status_code=409, detail="Application could not be reopened")
-    applicant = connection.execute("select public_id::text,anonymous_name from public.profiles where user_id=%s", (user.id,)).fetchone()
+    applicant = connection.execute(
+        f"""
+        select p.public_id::text,p.anonymous_name,{public_skill_names_sql("p.user_id")} as user_skills
+        from public.profiles p where p.user_id=%s
+        """,
+        (user.id,),
+    ).fetchone()
     if should_notify and row["status"] == "pending":
         enqueue_notification(connection,user_id=str(idea["author_id"]),kind="application",title="新しい参加希望",body=f"{applicant['anonymous_name']}さんから参加申請が届きました。",reference_type="idea",reference_id=str(idea_id))
-    return {"id":row["id"],"idea_id":row["idea_id"],"user_public_id":applicant["public_id"],"user_name":applicant["anonymous_name"],"message":row["message"],"status":row["status"],"created_at":row["created_at"]}
+    return {"id":row["id"],"idea_id":row["idea_id"],"user_public_id":applicant["public_id"],"user_name":applicant["anonymous_name"],"user_skills":applicant["user_skills"],"message":row["message"],"status":row["status"],"created_at":row["created_at"]}
 
 
 @router.get("/me/applications", response_model=list[MyApplicationResponse])
@@ -233,9 +241,10 @@ def list_applications(
 ) -> list[dict]:
     _require_idea_owner(connection,idea_id,user.id)
     return connection.execute(
-        """
+        f"""
         select a.id::text as id,a.idea_id::text as idea_id,p.public_id::text as user_public_id,
-               p.anonymous_name as user_name,a.message,a.status,a.created_at
+               p.anonymous_name as user_name,a.message,a.status,a.created_at,
+               {public_skill_names_sql("a.user_id")} as user_skills
         from public.applications a join public.profiles p on p.user_id=a.user_id
         where a.idea_id=%s order by a.created_at desc
         """,

@@ -72,12 +72,16 @@ function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
 
 export const sparkApi = {
   feed: (sort: "recommended" | "new" = "recommended") => request<Page<Idea>>(`/api/ideas/feed?sort=${sort}`),
-  searchIdeas: (query: string) => request<Page<Idea>>(`/api/ideas/search?q=${encodeURIComponent(query)}`),
+  tagFeed: (cursor: string | null) => request<Page<Idea>>(`/api/ideas/feed?sort=recommended&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`),
+  searchIdeas: (query: string, cursor?: string | null) =>
+    request<Page<Idea>>(`/api/ideas/search?q=${encodeURIComponent(query)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`),
   idea: (id: string) => request<Idea>(`/api/ideas/${encodeURIComponent(id)}`),
   myIdeas: () => request<Page<Idea>>("/api/ideas/mine/list"),
   bookmarks: () => request<Page<Idea>>("/api/me/bookmarks"),
   createIdea: (input: { title: string; description: string; tags: string[]; status: "draft" | "recruiting"; max_members: number }) =>
     request<Idea>("/api/ideas", "POST", input),
+  updateIdeaDraft: (id: string, input: { title: string; description: string; tags: string[] }) =>
+    request<Idea>(`/api/ideas/${id}`, "PATCH", input),
   publishIdea: (ideaId: string) => request<Idea>(`/api/ideas/${ideaId}`, "PATCH", { status: "recruiting" }),
   createImageUploadTicket: (ideaId: string, contentType: string) =>
     request<ImageUploadTicket>(`/api/ideas/${ideaId}/images/upload-url`, "POST", { content_type: contentType }),
@@ -110,7 +114,7 @@ export const sparkApi = {
     request<TeamDecision>(`/api/teams/${teamId}/decisions`, "POST", { title, body }),
   updateTeamDecision: (decisionId: string, status: TeamDecision["status"]) =>
     request<TeamDecision>(`/api/decisions/${decisionId}`, "PATCH", { status }),
-  teamMessages: (teamId: string) => request<Page<TeamMessage>>(`/api/teams/${teamId}/messages?limit=100`),
+  teamMessages: (teamId: string, limit = 100) => request<Page<TeamMessage>>(`/api/teams/${teamId}/messages?limit=${limit}`),
   sendTeamMessage: (teamId: string, body: string, clientMessageId: string) =>
     request<TeamMessage>(`/api/teams/${teamId}/messages`, "POST", { body, client_message_id: clientMessageId }),
   notifications: () => request<Page<Notification>>("/api/me/notifications?limit=100"),
@@ -119,5 +123,14 @@ export const sparkApi = {
   invitations: () => request<Invitation[]>("/api/me/invitations"),
   respondToInvitation: (id: string, accept: boolean) => request<Team>(`/api/invitations/${id}/${accept ? "accept" : "decline"}`, "POST"),
   me: () => request<Me>("/api/me"),
+  mySkills: () => request<{ name: string; level: number }[]>("/api/me/skills"),
+  setSkills: (skills: { name: string; level: number }[]) =>
+    request<{ name: string; level: number }[]>("/api/me/skills", "PUT", skills),
+  setTeamSummaryConsent: (teamId: string, consent: boolean) =>
+    request<void>(`/api/teams/${teamId}/ai-consent`, "PUT", { consent }),
+  summarizeTeam: (teamId: string, title: string) =>
+    request<{ result: { text: string; suggestions: string[] }; fallback: boolean }>("/api/ai/assist", "POST", {
+      task: "discussion_summary", title, team_id: teamId, team_data_consent: true,
+    }),
   publicProfile: (publicId: string) => request<PublicProfile>(`/api/users/${publicId}`),
 };
