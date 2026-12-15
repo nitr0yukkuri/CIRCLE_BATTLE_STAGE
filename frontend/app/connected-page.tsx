@@ -132,6 +132,7 @@ export default function ConnectedPage() {
   const [savedDraftId, setSavedDraftId] = useState("");
   const [reply, setReply] = useState("");
   const [replyingTo, setReplyingTo] = useState("");
+  const [replyMention, setReplyMention] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [showTeamMembers, setShowTeamMembers] = useState(false);
   const [toast, setToast] = useState("");
@@ -342,6 +343,7 @@ export default function ConnectedPage() {
     onSuccess: async (_result, { proposalId }) => {
       setReply("");
       setReplyingTo("");
+      setReplyMention("");
       await Promise.all([
         invalidateIdeas(),
         ...(proposalId ? [queryClient.invalidateQueries({ queryKey: proposalRepliesQuery(proposalId).queryKey })] : []),
@@ -433,9 +435,10 @@ export default function ConnectedPage() {
     if (!isAuthenticated) { navigate("login"); return; }
     proposalMutation.mutate({ ideaId: selectedIdeaId, body: reply.trim(), proposalId: replyingTo });
   }
-  function startReply(proposalId = "") {
+  function startReply(proposalId = "", mentionName = "") {
     if (authReady && !isAuthenticated) { navigate("login"); return; }
     setReplyingTo(proposalId);
+    setReplyMention(mentionName);
     setReply("");
     if (replyInputRef.current) replyInputRef.current.focus();
     else setFocusReply(true);
@@ -446,6 +449,7 @@ export default function ConnectedPage() {
     if ((input.selectionStart ?? 0) !== 0 || (input.selectionEnd ?? 0) !== 0) return;
     event.preventDefault();
     setReplyingTo("");
+    setReplyMention("");
   }
   function submitMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -644,7 +648,7 @@ export default function ConnectedPage() {
             : <div className="reply-list">{proposalItems.map((proposal, index) => <ProposalThread key={proposal.id}
                 proposal={proposal} replies={threadQueries[index].data ?? []} replyError={threadQueries[index].error}
                 colors={replyColors} ownName={ownName} ownSkill={ownSkill}
-                onReply={() => startReply(proposal.id)}
+                onReply={mentionName => startReply(proposal.id, mentionName)}
                 onAdopt={me.data?.public_id === activeIdea.author_public_id ? () => adoptMutation.mutate(proposal.id) : undefined}/>)}</div>}
         </> : <EmptyState title="アイデアを表示できません" detail={errorMessage(detailQuery.error)}/>)}
 
@@ -688,7 +692,7 @@ export default function ConnectedPage() {
         : <EmptyState title="プロフィールを表示できません" detail={errorMessage(publicProfile.error)}/>)}
     </div>
 
-    {page === "detail" && activeIdea && (isAuthenticated ? <form className="reply-composer detail-composer" onSubmit={submitReply}>{ownName ? <Avatar color={replyColors.get(ownName)} size="small"/> : <RandomAnonymousAvatar size="small"/>}<div className="reply-input-wrap">{replyTarget && <span className="reply-mention">@{replyTarget.author_name === ownName ? "あなた" : "匿名ユーザー"}</span>}<input ref={focusReplyInput} value={reply} onChange={event => setReply(event.target.value)} onKeyDown={handleReplyKeyDown} placeholder="返信" aria-label="アイデアに返信"/></div><button className="round-send" type="submit" disabled={proposalMutation.isPending} aria-label="返信を送る"><Icon name="send" size={16}/></button></form> : <div className="reply-composer detail-composer guest-composer"><button className="text-link" onClick={() => navigate("login")}>ログインして返信する</button></div>)}
+    {page === "detail" && activeIdea && (isAuthenticated ? <form className="reply-composer detail-composer" onSubmit={submitReply}>{ownName ? <Avatar color={replyColors.get(ownName)} size="small"/> : <RandomAnonymousAvatar size="small"/>}<div className="reply-input-wrap">{replyTarget && <span className="reply-mention">@{(replyMention || replyTarget.author_name) === ownName ? "あなた" : "匿名ユーザー"}</span>}<input ref={focusReplyInput} value={reply} onChange={event => setReply(event.target.value)} onKeyDown={handleReplyKeyDown} placeholder="返信" aria-label="アイデアに返信"/></div><button className="round-send" type="submit" disabled={proposalMutation.isPending} aria-label="返信を送る"><Icon name="send" size={16}/></button></form> : <div className="reply-composer detail-composer guest-composer"><button className="text-link" onClick={() => navigate("login")}>ログインして返信する</button></div>)}
     {page === "talk" && <form className="message-composer" onSubmit={submitMessage}><input value={chatInput} onChange={event => setChatInput(event.target.value)} placeholder="メッセージを入力" aria-label="メッセージを入力"/><button type="submit" className="round-send" disabled={messageMutation.isPending} aria-label="メッセージを送る"><Icon name="send" size={16}/></button></form>}
     {!bottomHidden && nav}
     {toast && <div className="toast" role="status">{toast}</div>}
@@ -747,7 +751,7 @@ function OwnerApplications({ loading, applications, onApprove, onReject }: { loa
 
 function ProposalThread({ proposal, replies, replyError, colors, ownName, ownSkill, onReply, onAdopt }: {
   proposal: Proposal; replies: ProposalReply[]; replyError: Error | null; colors: Map<string, string>;
-  ownName?: string; ownSkill?: string; onReply: () => void; onAdopt?: () => void;
+  ownName?: string; ownSkill?: string; onReply: (mentionName?: string) => void; onAdopt?: () => void;
 }) {
   const own = proposal.author_name === ownName;
   return <div className="reply-thread-node reply-thread-root">
@@ -755,9 +759,9 @@ function ProposalThread({ proposal, replies, replyError, colors, ownName, ownSki
       <Avatar color={colors.get(proposal.author_name)} size="small"/>
       <div className="reply-body">
         <ReplyAuthor own={own} skill={own ? ownSkill : proposal.author_skills?.[0]} time={proposal.created_at}/>
-        <button className="reply-message" onClick={onReply}>{proposal.body}</button>
+        <button className="reply-message" onClick={() => onReply(proposal.author_name)}>{proposal.body}</button>
         <div className="proposal-actions restored-reply-actions">
-          <button className="reply-action" onClick={onReply}><Icon name="chat" size={14}/>返信</button>
+          <button className="reply-action" onClick={() => onReply(proposal.author_name)}><Icon name="chat" size={14}/>返信</button>
           {onAdopt && <button className="reply-action" disabled={Boolean(proposal.adopted_at)} onClick={onAdopt}>
             {proposal.adopted_at ? "採用済み" : "採用する"}
           </button>}
@@ -771,7 +775,10 @@ function ProposalThread({ proposal, replies, replyError, colors, ownName, ownSki
         <div className="reply-body">
           <ReplyAuthor own={reply.author_name === ownName}
             skill={reply.author_name === ownName ? ownSkill : reply.author_skills?.[0]} time={reply.created_at}/>
-          <p className="reply-message">{reply.body}</p>
+          <button className="reply-message" onClick={() => onReply(reply.author_name)}>{reply.body}</button>
+          <div className="proposal-actions restored-reply-actions">
+            <button className="reply-action" onClick={() => onReply(reply.author_name)}><Icon name="chat" size={12}/>返信</button>
+          </div>
         </div>
       </article>
     </div>)}</div>}
