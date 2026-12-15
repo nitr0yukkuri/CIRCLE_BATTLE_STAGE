@@ -777,7 +777,7 @@ function ProposalThread({ proposal, replies, replyError, colors, ownName, ownSki
             skill={reply.author_name === ownName ? ownSkill : reply.author_skills?.[0]} time={reply.created_at}/>
           <button className="reply-message" onClick={() => onReply(reply.author_name)}>{reply.body}</button>
           <div className="proposal-actions restored-reply-actions">
-            <button className="reply-action" onClick={() => onReply(reply.author_name)}><Icon name="chat" size={14}/>返信</button>
+            <button className="reply-action" onClick={() => onReply(reply.author_name)}><Icon name="chat" size={12}/>返信</button>
           </div>
         </div>
       </article>
