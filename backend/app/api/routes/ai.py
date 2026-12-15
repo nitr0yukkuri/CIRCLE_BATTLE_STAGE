@@ -3,6 +3,7 @@ import logging
 from typing import Literal
 from uuid import UUID
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from app.core.db_types import Connection
@@ -124,6 +125,8 @@ def _fallback(request: AIRequest, reason: str) -> AIResponse:
 
 
 def _is_transient(exc: Exception) -> bool:
+    if isinstance(exc, httpx.TransportError):
+        return True
     status_code=getattr(exc,"status_code",None)
     response=getattr(exc,"response",None)
     if status_code is None and response is not None:

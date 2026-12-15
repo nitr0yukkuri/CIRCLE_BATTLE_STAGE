@@ -148,7 +148,7 @@ def update_specification(
     if "title" in changes:
         setters.append("title=%s"); values.append(changes["title"].strip() if changes["title"] else changes["title"])
     if "content" in changes:
-        setters.append("content=%s::jsonb"); values.append(json.dumps(changes["content"].model_dump(mode="json")))
+        setters.append("content=%s::jsonb"); values.append(json.dumps(body.content.model_dump(mode="json")))
     if setters:
         values.append(specification_id)
         connection.execute(f"update public.specifications set {', '.join(setters) if setters else ''} where id=%s",tuple(values))

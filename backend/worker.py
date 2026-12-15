@@ -1,4 +1,5 @@
 from functools import lru_cache
+from time import monotonic
 
 from workers import WorkerEntrypoint, asgi
 
@@ -39,5 +40,11 @@ class Default(WorkerEntrypoint):
             source = worker_connections()
             if source is None:
                 raise RuntimeError("The Hyperdrive binding is missing")
-            count = process_outbox_batch(source, batch_size=5)
+            count = 0
+            deadline = monotonic() + 45
+            for _ in range(4):
+                processed = process_outbox_batch(source, batch_size=5)
+                count += processed
+                if processed < 5 or monotonic() >= deadline:
+                    break
             print(f"Notification outbox processed {count} events")
