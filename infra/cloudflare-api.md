@@ -46,6 +46,8 @@ node scripts/cloudflare-api.mjs deploy
 
 スクリプトは `backend/.wrangler/api` にWorkers用のソースを準備します。ローカル/Docker向けの `requirements.txt` や秘密の入った環境ファイルは含まれません。デプロイ時には有効な Hyperdrive ID が必要です。
 
+依存関係は Vercel 用の `backend/pyproject.toml` と `backend/uv.lock`、Workers 用の `backend/cloudflare/pyproject.toml` と `backend/cloudflare/uv.lock` で管理します。Workers の準備時には後者を使用します。変更時は該当ディレクトリで `uv lock` を実行し、両方の起動テストを確認してください。
+
 公開した `workers.dev` のURLで `/health`、ゲストのアイデア一覧、学生アカウントでの投稿と取得、別アカウントから非公開チームを参照できないこと、通知、仕様書PDFを確認します。確認後、Vercelフロントの `NEXT_PUBLIC_API_URL` をWorkerのURLに設定し、フロントを再ビルドします。問題時は旧API URLで再ビルドすると接続先を戻せます。
 
 ## 無料枠での動作
