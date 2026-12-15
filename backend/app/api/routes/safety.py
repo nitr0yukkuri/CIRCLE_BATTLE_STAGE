@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.api.routes.teams import _require_team_member
 from app.core.auth import AuthenticatedUser, get_current_user
@@ -54,7 +54,7 @@ class TermsAcceptance(BaseModel):
 @router.get("/me/blocks",response_model=list[BlockedUser])
 def list_blocks(
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     return connection.execute(
         "select p.public_id::text as public_id,p.anonymous_name,p.avatar_path,b.created_at from public.blocks b join public.profiles p on p.user_id=b.blocked_id where b.blocker_id=%s order by b.created_at desc",
@@ -66,7 +66,7 @@ def list_blocks(
 def block_user(
     public_id: UUID,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     target=connection.execute("select user_id from public.profiles where public_id=%s",(public_id,)).fetchone()
     if target is None:
@@ -80,7 +80,7 @@ def block_user(
 def unblock_user(
     public_id: UUID,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     connection.execute("delete from public.blocks where blocker_id=%s and blocked_id=(select user_id from public.profiles where public_id=%s)",(user.id,public_id))
 
@@ -114,7 +114,7 @@ def _resolve_report_target(connection: Connection,body: ReportCreate,user: Authe
 def submit_report(
     body: ReportCreate,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     target_id=_resolve_report_target(connection,body,user)
     row=connection.execute(
@@ -129,7 +129,7 @@ def submit_report(
 @router.get("/me/reports",response_model=list[ReportResponse])
 def my_reports(
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     return connection.execute("select id::text,target_type,status,created_at from public.reports where reporter_id=%s order by created_at desc",(user.id,)).fetchall()
 
@@ -138,7 +138,7 @@ def my_reports(
 def create_inquiry(
     body: InquiryCreate,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     if not body.subject.strip() or not body.body.strip():
         raise HTTPException(status_code=422,detail="Subject and message must not be blank")
@@ -148,7 +148,7 @@ def create_inquiry(
 @router.get("/me/inquiries",response_model=list[InquiryResponse])
 def list_inquiries(
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     return connection.execute("select id::text,subject,body,status,created_at,updated_at from public.inquiries where user_id=%s order by created_at desc",(user.id,)).fetchall()
 
@@ -157,7 +157,7 @@ def list_inquiries(
 def get_inquiry(
     inquiry_id: UUID,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     row=connection.execute("select id::text,subject,body,status,created_at,updated_at from public.inquiries where id=%s and user_id=%s",(inquiry_id,user.id)).fetchone()
     if row is None:
@@ -169,7 +169,7 @@ def get_inquiry(
 def accept_terms(
     body: TermsAcceptance,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     connection.execute("insert into public.terms_acceptances(user_id,terms_version) values (%s,%s) on conflict(user_id,terms_version) do nothing",(user.id,body.terms_version.strip()))
 
@@ -178,7 +178,7 @@ def accept_terms(
 def get_terms_acceptance(
     terms_version: str,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     row=connection.execute("select terms_version,accepted_at from public.terms_acceptances where user_id=%s and terms_version=%s",(user.id,terms_version)).fetchone()
     return {"accepted":row is not None,"terms_version":terms_version,"accepted_at":row["accepted_at"] if row else None}

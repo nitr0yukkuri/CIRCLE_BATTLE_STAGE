@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.api.routes.ideas import IdeaCard, IdeaPage, _IDEA_SELECT, _load_one, get_idea_by_id
 from app.core.auth import AuthenticatedUser, get_current_user, get_optional_current_user
@@ -142,7 +142,7 @@ def _notify_reply(
 def like_idea(
     idea_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> ReactionResponse:
     idea = get_idea_by_id(str(idea_id), user, connection)
     if idea["status"] not in ("recruiting", "closed"):
@@ -163,7 +163,7 @@ def like_idea(
 def unlike_idea(
     idea_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> ReactionResponse:
     get_idea_by_id(str(idea_id), user, connection)
     connection.execute("delete from public.likes where idea_id=%s and user_id=%s", (idea_id, user.id))
@@ -175,7 +175,7 @@ def unlike_idea(
 def bookmark_idea(
     idea_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> ReactionResponse:
     idea = get_idea_by_id(str(idea_id), user, connection)
     if idea["status"] == "archived":
@@ -190,7 +190,7 @@ def bookmark_idea(
 def unbookmark_idea(
     idea_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> ReactionResponse:
     get_idea_by_id(str(idea_id), user, connection)
     connection.execute("delete from public.bookmarks where idea_id=%s and user_id=%s", (idea_id, user.id))
@@ -203,7 +203,7 @@ def get_bookmarks(
     cursor: str | None = Query(default=None, min_length=1, max_length=512),
     limit: int = Query(default=20, ge=1, le=100),
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> IdeaPage:
     try:
         data = decode_cursor(cursor)
@@ -236,7 +236,7 @@ def get_bookmarks(
 def list_proposals(
     idea_id: UUID,
     user: AuthenticatedUser | None = Depends(get_optional_current_user),
-    connection: Connection = Depends(get_optional_db_connection),
+    connection: Connection = Depends(get_optional_db_connection, scope="function"),
 ) -> list[dict]:
     _load_one(connection, str(idea_id), user.id if user else None)
     return connection.execute(
@@ -259,7 +259,7 @@ def create_proposal(
     idea_id: UUID,
     body: ProposalCreate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     idea = connection.execute(
         "select author_id,title,status,visibility,deleted_at from public.ideas where id=%s",
@@ -286,7 +286,7 @@ def update_proposal(
     proposal_id: UUID,
     body: ProposalUpdate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     proposal = _require_proposal_access(connection, proposal_id, user.id)
     if proposal["author_id"] != user.id:
@@ -304,7 +304,7 @@ def update_proposal(
 def delete_proposal(
     proposal_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     proposal = _require_proposal_access(connection, proposal_id, user.id)
     if proposal["author_id"] != user.id:
@@ -316,7 +316,7 @@ def delete_proposal(
 def adopt_proposal(
     proposal_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     proposal = _require_proposal_access(connection, proposal_id, user.id)
     if proposal["idea_author_id"] != user.id:
@@ -336,7 +336,7 @@ def adopt_proposal(
 def like_proposal(
     proposal_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> ReactionResponse:
     _require_proposal_access(connection, proposal_id, user.id)
     connection.execute("insert into public.proposal_likes(proposal_id,user_id) values (%s,%s) on conflict do nothing", (proposal_id,user.id))
@@ -348,7 +348,7 @@ def like_proposal(
 def unlike_proposal(
     proposal_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> ReactionResponse:
     _require_proposal_access(connection, proposal_id, user.id)
     connection.execute("delete from public.proposal_likes where proposal_id=%s and user_id=%s", (proposal_id,user.id))
@@ -360,7 +360,7 @@ def unlike_proposal(
 def list_replies(
     proposal_id: UUID,
     user: AuthenticatedUser | None = Depends(get_optional_current_user),
-    connection: Connection = Depends(get_optional_db_connection),
+    connection: Connection = Depends(get_optional_db_connection, scope="function"),
 ) -> list[dict]:
     _require_proposal_access(connection, proposal_id, user.id if user else None)
     return connection.execute(
@@ -380,7 +380,7 @@ def create_reply(
     proposal_id: UUID,
     body: ProposalReplyCreate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     proposal = _require_proposal_access(connection, proposal_id, user.id)
     if proposal["idea_status"] != "recruiting" or proposal["visibility"] != "public":

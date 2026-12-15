@@ -1,19 +1,18 @@
 from datetime import datetime
+import json
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from jinja2 import Environment, select_autoescape
 from pydantic import BaseModel, ConfigDict, Field
-from psycopg import Connection
-from psycopg.types.json import Jsonb
-from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import sync_playwright
+from app.core.db_types import Connection
 
 from app.api.routes.teams import _require_team_member
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.database import get_authenticated_db_connection
 from app.core.storage import create_signed_read_url, upload_private_file
+from app.services.pdf_renderer import render_pdfs
 
 router=APIRouter(tags=["specifications"])
 
@@ -96,7 +95,7 @@ def _load_spec(connection: Connection,specification_id: UUID,user_id: UUID) -> d
 def list_specifications(
     team_id: UUID,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     _require_team_member(connection,team_id,user.id,active=False)
     ids=connection.execute("select id from public.specifications where team_id=%s order by version desc",(team_id,)).fetchall()
@@ -108,15 +107,16 @@ def create_specification(
     team_id: UUID,
     body: SpecificationCreate,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     _require_team_member(connection,team_id,user.id)
-    connection.execute("select id from public.teams where id=%s for update",(team_id,))
+    # Serialize version creation for all active team members.
+    connection.execute("select pg_advisory_xact_lock(hashtextextended('specification:' || %s::text, 0))",(str(team_id),))
     active_draft=connection.execute("select id from public.specifications where team_id=%s and status='draft' limit 1",(team_id,)).fetchone()
     if active_draft:
         raise HTTPException(status_code=409,detail="Edit the current draft before creating another version")
     version=connection.execute("select coalesce(max(version),0)+1 as version from public.specifications where team_id=%s",(team_id,)).fetchone()["version"]
-    row=connection.execute("insert into public.specifications(team_id,version,title,content,created_by) values (%s,%s,%s,%s,%s) returning id",(team_id,version,body.title.strip(),Jsonb(body.content.model_dump(mode="json")),user.id)).fetchone()
+    row=connection.execute("insert into public.specifications(team_id,version,title,content,created_by) values (%s,%s,%s,%s::jsonb,%s) returning id",(team_id,version,body.title.strip(),json.dumps(body.content.model_dump(mode="json")),user.id)).fetchone()
     return _load_spec(connection,row["id"],user.id)
 
 
@@ -124,7 +124,7 @@ def create_specification(
 def get_specification(
     specification_id: UUID,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     return _load_spec(connection,specification_id,user.id)
 
@@ -134,7 +134,7 @@ def update_specification(
     specification_id: UUID,
     body: SpecificationUpdate,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     spec=connection.execute("select team_id,status from public.specifications where id=%s for update",(specification_id,)).fetchone()
     if spec is None:
@@ -149,7 +149,7 @@ def update_specification(
     if "title" in changes:
         setters.append("title=%s"); values.append(changes["title"].strip() if changes["title"] else changes["title"])
     if "content" in changes:
-        setters.append("content=%s"); values.append(Jsonb(changes["content"].model_dump(mode="json")))
+        setters.append("content=%s::jsonb"); values.append(json.dumps(body.content.model_dump(mode="json")))
     if setters:
         values.append(specification_id)
         connection.execute(f"update public.specifications set {', '.join(setters) if setters else ''} where id=%s",tuple(values))
@@ -161,7 +161,7 @@ def update_specification(
 def approve_specification(
     specification_id: UUID,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     spec=connection.execute("select team_id,status from public.specifications where id=%s for update",(specification_id,)).fetchone()
     if spec is None:
@@ -220,34 +220,20 @@ def _render_html(spec: dict,document_type: str) -> str:
     return environment.from_string(template).render(spec=spec,data=data,document_type=document_type.upper())
 
 
-def _render_pdf(spec: dict,document_type: str) -> bytes:
-    try:
-        with sync_playwright() as playwright:
-            browser=playwright.chromium.launch()
-            try:
-                page=browser.new_page()
-                page.set_content(_render_html(spec,document_type),wait_until="load")
-                return page.pdf(format="A4",print_background=True,prefer_css_page_size=True)
-            finally:
-                browser.close()
-    except PlaywrightError as exc:
-        raise HTTPException(status_code=503,detail="PDF rendering is unavailable; install the Playwright Chromium browser") from exc
-
-
 @router.post("/specifications/{specification_id}/export",response_model=ExportResponse)
 def export_specification(
     specification_id: UUID,
     body: ExportRequest,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     spec=_load_spec(connection,specification_id,user.id)
     if spec["status"]!="approved":
         raise HTTPException(status_code=409,detail="Approve the specification before exporting PDFs")
+    documents = {kind: _render_html(spec, kind) for kind in dict.fromkeys(body.document_types)}
     files=[]
-    for document_type in dict.fromkeys(body.document_types):
+    for document_type, pdf in render_pdfs(documents).items():
         path=f"{spec['team_id']}/{spec['id']}/v{spec['version']}/{document_type}.pdf"
-        pdf=_render_pdf(spec,document_type)
         upload_private_file("team-specifications",path,pdf,"application/pdf")
         connection.execute(
             "insert into public.spec_exports(specification_id,document_type,storage_path) values (%s,%s,%s) on conflict(specification_id,document_type) do update set storage_path=excluded.storage_path",
@@ -261,7 +247,7 @@ def export_specification(
 def list_specification_exports(
     specification_id: UUID,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     spec=_load_spec(connection,specification_id,user.id)
     exports=connection.execute("select document_type,storage_path from public.spec_exports where specification_id=%s order by document_type",(specification_id,)).fetchall()

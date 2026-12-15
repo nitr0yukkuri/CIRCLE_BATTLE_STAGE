@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.database import get_authenticated_db_connection
@@ -152,7 +152,7 @@ def list_messages(
     cursor: str | None = Query(default=None, min_length=1, max_length=512),
     limit: int = Query(default=30, ge=1, le=100),
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> MessagePage:
     _require_team_member(connection,team_id,user.id,active=False)
     before = None
@@ -178,7 +178,7 @@ def send_message(
     team_id: UUID,
     body: MessageCreate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     _require_team_member(connection,team_id,user.id)
     if body.client_message_id:
@@ -205,7 +205,7 @@ def edit_message(
     message_id: UUID,
     body: MessageUpdate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     row = connection.execute("select team_id,sender_id,deleted_at from public.messages where id=%s", (message_id,)).fetchone()
     if row is None:
@@ -224,7 +224,7 @@ def edit_message(
 def delete_message(
     message_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     row = connection.execute("select team_id,sender_id,deleted_at from public.messages where id=%s", (message_id,)).fetchone()
     if row is None:
@@ -239,7 +239,7 @@ def delete_message(
 def list_decisions(
     team_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     _require_team_member(connection,team_id,user.id,active=False)
     return connection.execute(
@@ -253,7 +253,7 @@ def create_decision(
     team_id: UUID,
     body: DecisionCreate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     _require_team_member(connection,team_id,user.id)
     if body.status not in ("undecided","decided"):
@@ -268,7 +268,7 @@ def update_decision(
     decision_id: UUID,
     body: DecisionUpdate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     decision=connection.execute("select team_id,author_id from public.decisions where id=%s",(decision_id,)).fetchone()
     if decision is None:
@@ -293,7 +293,7 @@ def update_decision(
 @router.get("/me/skills", response_model=list[UserSkill])
 def my_skills(
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     return connection.execute("select s.name,s.slug,us.level from public.user_skills us join public.skills s on s.id=us.skill_id where us.user_id=%s order by s.name",(user.id,)).fetchall()
 
@@ -302,7 +302,7 @@ def my_skills(
 def update_skills(
     skills: list[SkillInput],
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     if len(skills)>50:
         raise HTTPException(status_code=422,detail="At most 50 skills can be set")
@@ -312,7 +312,11 @@ def update_skills(
         slug=name.casefold().replace(" ","-")
         if not slug or len(slug)>100:
             raise HTTPException(status_code=422,detail="Invalid skill name")
-        row=connection.execute("insert into public.skills(name,slug) values (%s,%s) on conflict(name) do update set name=excluded.name returning id",(name,slug)).fetchone()
+        row=connection.execute("insert into public.skills(name,slug) values (%s,%s) on conflict do nothing returning id",(name,slug)).fetchone()
+        if row is None:
+            row=connection.execute("select id from public.skills where name=%s",(name,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=422,detail="Skill name conflicts with an existing skill")
         connection.execute("insert into public.user_skills(user_id,skill_id,level) values (%s,%s,%s) on conflict(user_id,skill_id) do update set level=excluded.level",(user.id,row["id"],entry.level))
     return my_skills(user,connection)
 
@@ -321,7 +325,7 @@ def update_skills(
 def list_requirements(
     team_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     _require_team_member(connection,team_id,user.id,active=False)
     return connection.execute("select r.id::text,r.skill_id::text,r.title,r.description,r.required,p.public_id::text as created_by,r.created_at from public.requirements r join public.profiles p on p.user_id=r.created_by where r.team_id=%s order by r.created_at",(team_id,)).fetchall()
@@ -332,7 +336,7 @@ def create_requirement(
     team_id: UUID,
     body: RequirementInput,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     _require_team_member(connection,team_id,user.id)
     row=connection.execute("insert into public.requirements(team_id,skill_id,title,description,required,created_by) values (%s,%s,%s,%s,%s,%s) returning id::text,skill_id::text,title,description,required,created_at",(team_id,body.skill_id,body.title.strip(),body.description.strip(),body.required,user.id)).fetchone()
@@ -344,7 +348,7 @@ def create_requirement(
 def list_technologies(
     team_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     _require_team_member(connection,team_id,user.id,active=False)
     return connection.execute("select x.id::text,x.category,x.technology,x.notes,x.status,p.public_id::text as created_by,x.created_at,x.updated_at from public.technology_selections x join public.profiles p on p.user_id=x.created_by where x.team_id=%s order by x.created_at desc",(team_id,)).fetchall()
@@ -355,7 +359,7 @@ def create_technology(
     team_id: UUID,
     body: TechnologyInput,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     _require_team_member(connection,team_id,user.id)
     if body.status not in ("candidate","selected","rejected"):
@@ -370,7 +374,7 @@ def update_technology(
     technology_id: UUID,
     body: TechnologyUpdate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     row=connection.execute("select team_id from public.technology_selections where id=%s",(technology_id,)).fetchone()
     if row is None:

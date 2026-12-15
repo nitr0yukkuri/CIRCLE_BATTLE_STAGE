@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.api.routes.ideas import IdeaCard, _IDEA_SELECT
 from app.core.auth import AuthenticatedUser, get_optional_current_user
@@ -27,7 +27,7 @@ def get_public_profile(
     public_id: UUID,
     limit: int = Query(default=30, ge=1, le=100),
     user: AuthenticatedUser | None = Depends(get_optional_current_user),
-    connection: Connection = Depends(get_optional_db_connection),
+    connection: Connection = Depends(get_optional_db_connection, scope="function"),
 ) -> dict:
     profile = connection.execute(
         f"""

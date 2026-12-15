@@ -3,17 +3,20 @@ import logging
 from typing import Literal
 from uuid import UUID
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
-from psycopg import Connection
-from psycopg_pool import ConnectionPool
+from app.core.db_types import Connection
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.config import Settings, get_settings
-from app.core.database import run_as_service_role, user_scoped_connection
-from app.core.database import get_authenticated_db_connection
+from app.core.database import (
+    ConnectionSource, get_authenticated_db_connection, get_connection_source,
+    run_as_service_role, user_scoped_connection,
+)
 from app.api.routes.teams import _require_team_member
 from app.services.ai_usage import reserve_daily_request
+from app.services.ai_provider import request_completion
 
 logger = logging.getLogger("spark.ai")
 router = APIRouter(tags=["AI assistance"])
@@ -122,6 +125,8 @@ def _fallback(request: AIRequest, reason: str) -> AIResponse:
 
 
 def _is_transient(exc: Exception) -> bool:
+    if isinstance(exc, httpx.TransportError):
+        return True
     status_code=getattr(exc,"status_code",None)
     response=getattr(exc,"response",None)
     if status_code is None and response is not None:
@@ -189,14 +194,7 @@ def _extract_json(content: str) -> str:
     return text.strip()
 
 
-def _database_pool(http_request: Request) -> ConnectionPool:
-    pool = getattr(http_request.app.state, "database_pool", None)
-    if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured")
-    return pool
-
-
-def _run_completion(request: AIRequest, user: AuthenticatedUser, pool: ConnectionPool) -> AIResponse:
+def _run_completion(request: AIRequest, user: AuthenticatedUser, pool: ConnectionSource) -> AIResponse:
     """Run the AI call without holding a pooled connection or an open transaction.
 
     External calls can take up to ``ai_timeout_seconds`` per provider. Holding a
@@ -204,8 +202,6 @@ def _run_completion(request: AIRequest, user: AuthenticatedUser, pool: Connectio
     concurrent requests exhaust the 10-connection pool, so every database step
     below uses its own short transaction.
     """
-    from litellm import completion
-
     settings = get_settings()
     chain = _provider_chain(settings)
     if not chain:
@@ -230,31 +226,10 @@ def _run_completion(request: AIRequest, user: AuthenticatedUser, pool: Connectio
             continue
         attempted += 1
         try:
-            provider_options = (
-                {"max_completion_tokens": settings.ai_max_output_tokens, "reasoning_effort": "none"}
-                if provider == "openai"
-                else {"max_tokens": settings.ai_max_output_tokens}
-            )
-            response = completion(
-                model=model,
-                api_key=api_key,
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-                temperature=0.3,
-                timeout=settings.ai_timeout_seconds,
-                num_retries=0,
-                drop_params=True,
-                response_format={"type": "json_object"},
-                **provider_options,
-            )
-            choice = response.choices[0]
-            message = choice.message
-            refusal = getattr(message, "refusal", None)
-            if refusal or getattr(choice, "finish_reason", None) == "content_filter":
-                outcome = AIResponse(result=AIOutput(text=str(refusal or "この内容には回答できません。"), suggestions=[]), provider=provider, fallback=False, refused=True)
+            content, refusal = request_completion(provider, model, api_key, system, prompt, settings)
+            if refusal:
+                outcome = AIResponse(result=AIOutput(text=str(refusal), suggestions=[]), provider=provider, fallback=False, refused=True)
             else:
-                content = getattr(message, "content", None)
-                if not isinstance(content, str):
-                    content = "" if content is None else str(content)
                 try:
                     result = AIOutput.model_validate_json(_extract_json(content))
                 except Exception:
@@ -283,7 +258,7 @@ def assist_with_ai(
     http_request: Request,
     user: AuthenticatedUser = Depends(get_current_user),
 ) -> AIResponse:
-    return _run_completion(request, user, _database_pool(http_request))
+    return _run_completion(request, user, get_connection_source(http_request))
 
 
 @router.put("/teams/{team_id}/ai-consent", status_code=204)
@@ -291,7 +266,7 @@ def set_team_ai_consent(
     team_id: UUID,
     body: AIConsentUpdate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     _require_team_member(connection,team_id,user.id,active=False)
     connection.execute(
