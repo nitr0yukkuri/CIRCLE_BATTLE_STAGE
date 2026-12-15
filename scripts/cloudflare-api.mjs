@@ -32,8 +32,8 @@ await cp(join(source, "app"), stagedApp, {
     && !basename(sourcePath).startsWith(".env.") && !basename(sourcePath).endsWith(".pyc"),
 });
 await cp(join(source, "worker.py"), join(stagedSource, "worker.py"));
-await cp(join(source, "pyproject.toml"), join(project, "pyproject.toml"));
-await cp(join(source, "uv.lock"), join(project, "uv.lock"));
+await cp(join(source, "cloudflare", "pyproject.toml"), join(project, "pyproject.toml"));
+await cp(join(source, "cloudflare", "uv.lock"), join(project, "uv.lock"));
 
 let template = await readFile(join(source, "wrangler.jsonc"), "utf8");
 const supabaseUrl = process.env.SPARK_SUPABASE_URL?.trim();
