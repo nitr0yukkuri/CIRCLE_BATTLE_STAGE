@@ -4,9 +4,10 @@ from uuid import UUID
 
 import httpx
 from fastapi import HTTPException
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.core.config import Settings, get_settings
+from app.core.http import request_http
 
 EMBEDDING_DIMENSIONS = 768
 _SAFE_MODEL = re.compile(r"^[a-z0-9-]+$")
@@ -29,8 +30,8 @@ def request_embedding(text: str, task_type: str, settings: Settings | None = Non
         "outputDimensionality": EMBEDDING_DIMENSIONS,
     }
     try:
-        response = httpx.post(
-            url,
+        response = request_http(
+            "POST", url,
             headers={"x-goog-api-key": settings.gemini_api_key},
             json=payload,
             timeout=15,

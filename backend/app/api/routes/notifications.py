@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import AnyHttpUrl, BaseModel, Field
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.config import get_settings
@@ -59,7 +59,7 @@ def list_notifications(
     cursor: str | None = Query(default=None, min_length=1, max_length=512),
     limit: int = Query(default=30, ge=1, le=100),
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> NotificationPage:
     offset=0
     if cursor:
@@ -84,7 +84,7 @@ def list_notifications(
 def mark_notification_read(
     notification_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     row=connection.execute("update public.notifications set read_at=coalesce(read_at,now()) where id=%s and user_id=%s returning id",(notification_id,user.id)).fetchone()
     if row is None:
@@ -94,7 +94,7 @@ def mark_notification_read(
 @router.post("/notifications/read-all", status_code=status.HTTP_204_NO_CONTENT)
 def mark_all_notifications_read(
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     connection.execute("update public.notifications set read_at=now() where user_id=%s and read_at is null",(user.id,))
 
@@ -102,7 +102,7 @@ def mark_all_notifications_read(
 @router.get("/me/notification-settings", response_model=list[SettingChange])
 def get_notification_settings(
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     return connection.execute("select kind,in_app_enabled,push_enabled from public.notification_settings where user_id=%s order by kind",(user.id,)).fetchall()
 
@@ -111,7 +111,7 @@ def get_notification_settings(
 def update_notification_settings(
     update: SettingsUpdate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     for setting in update.settings:
         connection.execute(
@@ -156,7 +156,7 @@ def _validate_push_endpoint(endpoint: str) -> None:
 def register_push_subscription(
     body: PushSubscriptionInput,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     settings=get_settings()
     if not settings.vapid_public_key or not settings.vapid_private_key:
@@ -174,7 +174,7 @@ def register_push_subscription(
 def remove_push_subscription(
     subscription_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     row=connection.execute("delete from public.push_subscriptions where id=%s and user_id=%s returning id",(subscription_id,user.id)).fetchone()
     if row is None:

@@ -1,4 +1,6 @@
 from functools import lru_cache
+from contextvars import ContextVar
+from contextlib import contextmanager
 from typing import Literal
 from urllib.parse import unquote, urlsplit, urlunsplit
 
@@ -77,6 +79,23 @@ class Settings(BaseSettings):
         return self.supabase_jwks_url or f"{self.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
 
 
+_request_settings: ContextVar[Settings | None] = ContextVar("request_settings", default=None)
+
+
 @lru_cache
-def get_settings() -> Settings:
+def _local_settings() -> Settings:
     return Settings()
+
+
+def get_settings() -> Settings:
+    settings = _request_settings.get()
+    return settings if settings is not None else _local_settings()
+
+
+@contextmanager
+def use_settings(settings: Settings):
+    token = _request_settings.set(settings)
+    try:
+        yield
+    finally:
+        _request_settings.reset(token)

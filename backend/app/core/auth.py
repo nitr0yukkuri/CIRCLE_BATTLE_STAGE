@@ -9,6 +9,19 @@ from jwt import PyJWKClient
 from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
+from app.core.http import request_http
+
+
+class SupabaseJWKClient(PyJWKClient):
+    def fetch_data(self) -> dict[str, Any]:
+        response = request_http("GET", self.uri, timeout=self.timeout)
+        response.raise_for_status()
+        data = response.json()
+        if not isinstance(data, dict):
+            raise ValueError("Invalid JWKS response")
+        if self.jwk_set_cache is not None:
+            self.jwk_set_cache.put(data)
+        return data
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -21,7 +34,7 @@ class AuthenticatedUser(BaseModel):
 
 @lru_cache(maxsize=4)
 def _jwks_client(url: str) -> PyJWKClient:
-    return PyJWKClient(url, cache_keys=True, timeout=5)
+    return SupabaseJWKClient(url, cache_keys=True, timeout=5)
 
 
 def _invalid_token() -> HTTPException:

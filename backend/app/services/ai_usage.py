@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.core.database import run_as_service_role
 

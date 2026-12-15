@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.core.auth import AuthenticatedUser, get_current_user, get_optional_current_user
 from app.core.database import get_authenticated_db_connection, get_optional_db_connection
@@ -272,7 +272,7 @@ def get_idea_feed(
     limit: int = Query(default=20, ge=1, le=100),
     sort: Literal["recommended", "new"] = "recommended",
     user: AuthenticatedUser | None = Depends(get_optional_current_user),
-    connection: Connection = Depends(get_optional_db_connection),
+    connection: Connection = Depends(get_optional_db_connection, scope="function"),
 ) -> IdeaPage:
     rows = _select_public_ideas(connection, user.id if user else None)
     if sort == "new":
@@ -313,7 +313,7 @@ def _set_images(connection: Connection, user_id: UUID, idea_id: str, paths: list
 def create_idea(
     body: IdeaInput,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     if body.image_paths and any(not path.startswith(f"{user.id}/") for path in body.image_paths):
         raise HTTPException(status_code=422, detail="Image paths must belong to the current user")
@@ -364,7 +364,7 @@ def get_idea_by_id(idea_id: str, user: AuthenticatedUser | None, connection: Con
 def get_idea(
     idea_id: UUID,
     user: AuthenticatedUser | None = Depends(get_optional_current_user),
-    connection: Connection = Depends(get_optional_db_connection),
+    connection: Connection = Depends(get_optional_db_connection, scope="function"),
 ) -> dict:
     return get_idea_by_id(str(idea_id), user, connection)
 
@@ -374,7 +374,7 @@ def update_idea(
     idea_id: UUID,
     update: IdeaPatch,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     old = connection.execute(
         "select id,title,description,background,author_id,status,max_members from public.ideas where id=%s and deleted_at is null",
@@ -434,7 +434,7 @@ def update_idea(
 def delete_idea(
     idea_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     row = connection.execute(
         "select author_id, exists(select 1 from public.teams t where t.idea_id=i.id and t.status='active') as has_team from public.ideas i where i.id=%s and i.deleted_at is null",
@@ -458,7 +458,7 @@ def get_my_ideas(
     cursor: str | None = Query(default=None, min_length=1, max_length=512),
     limit: int = Query(default=20, ge=1, le=100),
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> IdeaPage:
     rows = connection.execute(
         _IDEA_SELECT + " where i.author_id=%s and i.deleted_at is null group by i.id,p.public_id,p.anonymous_name order by i.updated_at desc,i.id desc limit 5000",
@@ -474,7 +474,7 @@ def get_my_ideas(
 def record_idea_view(
     idea_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     connection.execute(
         "insert into public.user_idea_events(user_id,idea_id,event_type) select %s,id,'view' from public.ideas where id=%s and visibility='public' and status in ('recruiting','closed') and deleted_at is null",

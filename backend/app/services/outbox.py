@@ -1,11 +1,15 @@
 import asyncio
 import json
 import logging
+from contextlib import contextmanager
 from typing import Any
 
 from fastapi import FastAPI
 
 from app.core.config import get_settings
+from app.core.database import SERVICE_ROLE, ConnectionSource
+from app.core.http import request_http
+from app.core.runtime import worker_env
 
 logger = logging.getLogger("spark.notifications")
 
@@ -23,6 +27,11 @@ def _notification_url(reference_type: str | None, reference_id: str | None) -> s
 def _webpush(subscription: dict[str, Any], payload: dict[str, Any], settings) -> None:
     from pywebpush import webpush
 
+    class WorkerPushTransport:
+        def post(self, endpoint, *, timeout, data, headers):
+            # Reuse pywebpush's VAPID signing and encryption; only replace its HTTP transport.
+            return request_http("POST", endpoint, headers=headers, content=data, timeout=timeout)
+
     webpush(
         subscription_info={
             "endpoint": subscription["endpoint"],
@@ -32,15 +41,20 @@ def _webpush(subscription: dict[str, Any], payload: dict[str, Any], settings) ->
         vapid_private_key=settings.vapid_private_key,
         vapid_claims={"sub": settings.vapid_subject},
         timeout=5,
+        requests_session=WorkerPushTransport() if worker_env() is not None else None,
     )
 
 
-def process_outbox_batch(app: FastAPI, batch_size: int = 20) -> int:
+@contextmanager
+def _outbox_connection(source: ConnectionSource):
+    with source.connection() as connection:
+        connection.execute(f"SET LOCAL ROLE {SERVICE_ROLE}")
+        yield connection
+
+
+def process_outbox_batch(source: ConnectionSource, batch_size: int = 20) -> int:
     settings = get_settings()
-    pool = getattr(app.state, "database_pool", None)
-    if pool is None:
-        return 0
-    with pool.connection() as connection:
+    with _outbox_connection(source) as connection:
         events = connection.execute(
             """
             with due as (
@@ -58,7 +72,7 @@ def process_outbox_batch(app: FastAPI, batch_size: int = 20) -> int:
     for event in events:
         try:
             payload = event["payload"]
-            with pool.connection() as connection:
+            with _outbox_connection(source) as connection:
                 preference = connection.execute(
                     "select in_app_enabled,push_enabled from public.notification_settings where user_id=%s and kind=%s",
                     (event["user_id"],event["kind"]),
@@ -93,15 +107,15 @@ def process_outbox_batch(app: FastAPI, batch_size: int = 20) -> int:
                     status_code = getattr(exc,"response",None)
                     status_code = getattr(status_code,"status_code",None)
                     if status_code in (404,410):
-                        with pool.connection() as connection:
+                        with _outbox_connection(source) as connection:
                             connection.execute("delete from public.push_subscriptions where id=%s",(subscription["id"],))
                         continue
                     raise
-            with pool.connection() as connection:
+            with _outbox_connection(source) as connection:
                 connection.execute("update public.notification_outbox set processed_at=now(),locked_until=null,last_error=null where id=%s",(event["id"],))
         except Exception as exc:
             delay = min(3600, 2 ** min(int(event["attempts"]), 10))
-            with pool.connection() as connection:
+            with _outbox_connection(source) as connection:
                 connection.execute(
                     "update public.notification_outbox set next_attempt_at=now()+(%s * interval '1 second'),locked_until=null,last_error=%s where id=%s",
                     (delay,type(exc).__name__[:80],event["id"]),
@@ -112,9 +126,10 @@ def process_outbox_batch(app: FastAPI, batch_size: int = 20) -> int:
 
 async def run_outbox_worker(app: FastAPI) -> None:
     settings = get_settings()
+    source = app.state.database_pool
     while True:
         try:
-            await asyncio.to_thread(process_outbox_batch,app)
+            await asyncio.to_thread(process_outbox_batch, source)
         except asyncio.CancelledError:
             raise
         except Exception as exc:

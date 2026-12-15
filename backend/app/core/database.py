@@ -1,20 +1,31 @@
+from __future__ import annotations
+
 from collections.abc import Generator
 import json
-from contextlib import contextmanager
-from typing import Iterator
+from contextlib import AbstractContextManager, contextmanager
+from typing import Iterator, Protocol, TYPE_CHECKING
 
 from fastapi import Depends, HTTPException, Request, status
-from psycopg import Connection
-from psycopg_pool import ConnectionPool
-from psycopg.rows import dict_row
-
 from app.core.auth import AuthenticatedUser, get_current_user, get_optional_current_user
+from app.core.db_types import Connection
+from app.core.hyperdrive import HyperdriveConnections
+from app.core.runtime import worker_env
+
+if TYPE_CHECKING:
+    from psycopg_pool import ConnectionPool
 
 API_ROLE_ANON = "spark_api_anon"
 API_ROLE_AUTHENTICATED = "spark_api_authenticated"
 SERVICE_ROLE = "service_role"
 
+class ConnectionSource(Protocol):
+    def connection(self) -> AbstractContextManager[Connection]: ...
+
+
 def create_database_pool(database_url: str) -> ConnectionPool:
+    from psycopg.rows import dict_row
+    from psycopg_pool import ConnectionPool
+
     pool = ConnectionPool(
         conninfo=database_url,
         min_size=1,
@@ -64,20 +75,30 @@ def _set_request_role(connection: Connection, user: AuthenticatedUser | None) ->
     connection.execute("SELECT set_config('request.jwt.claim.role', 'authenticated', true)")
     connection.execute(f"SET LOCAL ROLE {API_ROLE_AUTHENTICATED}")
 
-def get_db_connection(request: Request) -> Generator[Connection, None, None]:
-    pool: ConnectionPool | None = getattr(request.app.state, "database_pool", None)
-    if pool is None:
+def worker_connections() -> ConnectionSource | None:
+    env = worker_env()
+    binding = getattr(env, "HYPERDRIVE", None) if env is not None else None
+    return HyperdriveConnections(binding) if binding is not None else None
+
+
+def get_connection_source(request: Request) -> ConnectionSource:
+    source = worker_connections() if worker_env() is not None else getattr(request.app.state, "database_pool", None)
+    if source is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database is not configured",
         )
 
-    with pool.connection() as connection:
+    return source
+
+
+def get_db_connection(request: Request) -> Generator[Connection, None, None]:
+    with get_connection_source(request).connection() as connection:
         yield connection
 
 
 def get_anonymous_db_connection(
-    connection: Connection = Depends(get_db_connection),
+    connection: Connection = Depends(get_db_connection, scope="function"),
 ) -> Generator[Connection, None, None]:
     _set_request_role(connection, None)
     yield connection
@@ -85,7 +106,7 @@ def get_anonymous_db_connection(
 
 def get_authenticated_db_connection(
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_db_connection),
+    connection: Connection = Depends(get_db_connection, scope="function"),
 ) -> Generator[Connection, None, None]:
     _set_request_role(connection, user)
     yield connection
@@ -93,14 +114,14 @@ def get_authenticated_db_connection(
 
 def get_optional_db_connection(
     user: AuthenticatedUser | None = Depends(get_optional_current_user),
-    connection: Connection = Depends(get_db_connection),
+    connection: Connection = Depends(get_db_connection, scope="function"),
 ) -> Generator[Connection, None, None]:
     _set_request_role(connection, user)
     yield connection
 
 
 @contextmanager
-def user_scoped_connection(pool: ConnectionPool, user: AuthenticatedUser) -> Iterator[Connection]:
+def user_scoped_connection(pool: ConnectionSource, user: AuthenticatedUser) -> Iterator[Connection]:
     """Open a short transaction using this verified caller's RLS role."""
     with pool.connection() as connection:
         _set_request_role(connection, user)

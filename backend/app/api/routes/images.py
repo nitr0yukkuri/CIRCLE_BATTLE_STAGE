@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.api.routes.ideas import get_idea_by_id
 from app.core.auth import AuthenticatedUser, get_current_user, get_optional_current_user
@@ -35,7 +35,7 @@ def create_idea_image_upload_url(
     idea_id: UUID,
     body: ImageUploadUrlRequest,
     user: AuthenticatedUser=Depends(get_current_user),
-    connection: Connection=Depends(get_authenticated_db_connection),
+    connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     idea=connection.execute("select author_id,deleted_at from public.ideas where id=%s for update",(idea_id,)).fetchone()
     if idea is None or idea["deleted_at"] is not None:
@@ -58,7 +58,7 @@ def get_idea_image_url(
     idea_id: UUID,
     position: int=Path(ge=0,le=4),
     user: AuthenticatedUser|None=Depends(get_optional_current_user),
-    connection: Connection=Depends(get_optional_db_connection),
+    connection: Connection=Depends(get_optional_db_connection, scope="function"),
 ) -> dict:
     get_idea_by_id(str(idea_id),user,connection)
     image=connection.execute("select storage_path from public.idea_images where idea_id=%s and position=%s",(idea_id,position)).fetchone()

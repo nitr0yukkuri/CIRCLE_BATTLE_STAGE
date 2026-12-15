@@ -10,6 +10,9 @@
 
 # Tool state and build artifacts
 .vercel/
+.wrangler/
+.dev.vars
+.dev.vars.*
 .supabase/
 .supabase-cli-home/
 supabase/.temp/
@@ -18,6 +21,8 @@ node_modules/
 __pycache__/
 .pytest_cache/
 .venv/
+.venv-workers/
+python_modules/
 *.py[cod]
 coverage/
 dist/

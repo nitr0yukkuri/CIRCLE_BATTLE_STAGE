@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.database import get_authenticated_db_connection
@@ -167,7 +167,7 @@ def apply_to_idea(
     idea_id: UUID,
     body: ApplicationCreate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     idea = connection.execute(
         "select author_id,title,status,visibility,deleted_at from public.ideas where id=%s",
@@ -217,7 +217,7 @@ def apply_to_idea(
 @router.get("/me/applications", response_model=list[MyApplicationResponse])
 def my_applications(
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     return connection.execute(
         """
@@ -237,7 +237,7 @@ def my_applications(
 def list_applications(
     idea_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     _require_idea_owner(connection,idea_id,user.id)
     return connection.execute(
@@ -256,7 +256,7 @@ def list_applications(
 def approve_application(
     application_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     app = connection.execute("select idea_id,user_id,status from public.applications where id=%s", (application_id,)).fetchone()
     if app is None:
@@ -314,7 +314,7 @@ def approve_application(
 def reject_application(
     application_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     app = connection.execute("select idea_id,status,user_id from public.applications where id=%s", (application_id,)).fetchone()
     if app is None:
@@ -329,7 +329,7 @@ def reject_application(
 def withdraw_application(
     application_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     row = connection.execute("update public.applications set status='withdrawn',decided_at=now() where id=%s and user_id=%s and status='pending' returning id", (application_id,user.id)).fetchone()
     if row is None:
@@ -341,7 +341,7 @@ def create_invitation(
     team_id: UUID,
     body: InvitationCreate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     team = _require_team_member(connection,team_id,user.id,leader=True)
     target = connection.execute("select user_id,anonymous_name from public.profiles where public_id=%s", (body.invitee_public_id,)).fetchone()
@@ -374,7 +374,7 @@ def create_invitation(
 @router.get("/me/invitations", response_model=list[InvitationResponse])
 def my_invitations(
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     return connection.execute(
         """
@@ -392,7 +392,7 @@ def my_invitations(
 def accept_invitation(
     invitation_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     invite = connection.execute("select team_id,status from public.invitations where id=%s and invitee_id=%s", (invitation_id,user.id)).fetchone()
     if invite is None:
@@ -421,7 +421,7 @@ def accept_invitation(
 def decline_invitation(
     invitation_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     row = connection.execute("update public.invitations set status='declined',decided_at=now() where id=%s and invitee_id=%s and status='pending' returning id", (invitation_id,user.id)).fetchone()
     if row is None:
@@ -432,7 +432,7 @@ def decline_invitation(
 def cancel_invitation(
     invitation_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     row = connection.execute(
         """
@@ -450,7 +450,7 @@ def cancel_invitation(
 @router.get("/me/teams", response_model=list[TeamSummary])
 def my_teams(
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> list[dict]:
     return connection.execute(
         """
@@ -476,7 +476,7 @@ def my_teams(
 def get_team(
     team_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     team = _require_team_member(connection,team_id,user.id,active=False)
     summary = _team_summary(connection,team_id)
@@ -501,7 +501,7 @@ def transfer_leadership(
     team_id: UUID,
     body: LeaderTransfer,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     team = _require_team_member(connection,team_id,user.id,leader=True)
     new_leader = connection.execute("select user_id from public.profiles where public_id=%s", (body.member_public_id,)).fetchone()
@@ -521,7 +521,7 @@ def remove_team_member(
     team_id: UUID,
     member_public_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     _require_team_member(connection,team_id,user.id,leader=True)
     target = connection.execute("select user_id from public.profiles where public_id=%s", (member_public_id,)).fetchone()
@@ -536,7 +536,7 @@ def remove_team_member(
 def leave_team(
     team_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     team = _require_team_member(connection,team_id,user.id)
     if team["leader_id"] == user.id:
@@ -548,7 +548,7 @@ def leave_team(
 def dissolve_team(
     team_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     team = _require_team_member(connection,team_id,user.id,leader=True)
     connection.execute("update public.teams set status='dissolved' where id=%s", (team_id,))
@@ -561,7 +561,7 @@ def update_recruitment(
     team_id: UUID,
     body: RecruitmentUpdate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     team = _require_team_member(connection,team_id,user.id,leader=True)
     idea = _lock_idea(connection,team["idea_id"])

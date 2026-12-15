@@ -1,0 +1,23 @@
+{
+  "name": "circle-battle-stage-api",
+  "main": "src/worker.py",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["python_workers"],
+  "keep_vars": true,
+  "workers_dev": true,
+  "vars": {
+    "APP_ENV": "production",
+    "CORS_ORIGINS": "https://circle-battle-stage.vercel.app",
+    "ALLOWED_EMAIL_DOMAIN": "ecc.ac.jp",
+    "AI_PROVIDER_ORDER": "gemini"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      // Replace with the ID of the cache-disabled Supabase Hyperdrive configuration.
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  "browser": { "binding": "BROWSER" },
+  "triggers": { "crons": ["* * * * *"] }
+}

@@ -4,6 +4,7 @@ import httpx
 from fastapi import HTTPException
 
 from app.core.config import get_settings
+from app.core.http import request_http
 
 
 def _storage_request(method: str, path: str, *, json_body: dict | None = None) -> dict:
@@ -13,7 +14,7 @@ def _storage_request(method: str, path: str, *, json_body: dict | None = None) -
     url=f"{settings.supabase_url.rstrip('/')}/storage/v1/{path.lstrip('/')}"
     headers={"Authorization":f"Bearer {settings.supabase_service_role_key}","apikey":settings.supabase_service_role_key}
     try:
-        response=httpx.request(method,url,headers=headers,json=json_body,timeout=10)
+        response=request_http(method,url,headers=headers,json=json_body,timeout=10)
         response.raise_for_status()
     except httpx.TimeoutException as exc:
         raise HTTPException(status_code=503,detail="File storage timed out") from exc
@@ -73,7 +74,7 @@ def upload_private_file(bucket: str, path: str, content: bytes, content_type: st
         "x-upsert":"true",
     }
     try:
-        response=httpx.put(url,headers=headers,content=content,timeout=20)
+        response=request_http("PUT",url,headers=headers,content=content,timeout=20)
         response.raise_for_status()
     except httpx.TimeoutException as exc:
         raise HTTPException(status_code=503,detail="File storage timed out") from exc

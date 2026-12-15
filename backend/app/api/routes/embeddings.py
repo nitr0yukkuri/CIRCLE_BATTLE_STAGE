@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.config import get_settings
@@ -29,7 +29,7 @@ def create_idea_embedding(
     idea_id: UUID,
     body: EmbeddingConsent,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     if not body.consent:
         raise HTTPException(status_code=403,detail="Consent is required before sending idea text to Gemini Embeddings")
@@ -66,7 +66,7 @@ def create_idea_embedding(
 def remove_idea_embedding(
     idea_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     idea = connection.execute("select author_id from public.ideas where id=%s and deleted_at is null",(idea_id,)).fetchone()
     if idea is None:

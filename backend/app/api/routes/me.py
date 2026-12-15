@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
-from psycopg import Connection
+from app.core.db_types import Connection
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.database import get_authenticated_db_connection
@@ -67,7 +67,7 @@ def _load_me(connection: Connection, user_id: str) -> dict:
 @router.get("", response_model=MeResponse)
 def get_me(
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     return _load_me(connection, str(user.id))
 
@@ -76,7 +76,7 @@ def get_me(
 def update_me(
     update: MeUpdate,
     user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     _ensure_profile(connection, str(user.id))
     changes = update.model_dump(exclude_unset=True)
