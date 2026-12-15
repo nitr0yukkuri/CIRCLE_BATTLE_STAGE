@@ -15,7 +15,8 @@ end $$;
 insert into auth.users (id) values
   ('a3000000-0000-0000-0000-000000000001'),
   ('a3000000-0000-0000-0000-000000000002'),
-  ('a3000000-0000-0000-0000-000000000003');
+  ('a3000000-0000-0000-0000-000000000003'),
+  ('a3000000-0000-0000-0000-000000000004');
 insert into public.ideas (id, author_id, title, description, visibility, status, max_members)
 values ('a4000000-0000-0000-0000-000000000001', 'a3000000-0000-0000-0000-000000000001', 'RLS flow', 'idea', 'public', 'recruiting', 4);
 
@@ -86,6 +87,17 @@ select pg_temp.assert_denied(
   'outsider cannot post to private team'
 );
 reset role;
+
+-- Non-ECC users remain blocked even if an old session sets the retired local
+-- development override flag.
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000004', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000004","role":"authenticated","email":"tester@gmail.com"}', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select set_config('spark.allow_non_ecc_auth_for_development', 'true', true);
+set local role spark_api_authenticated;
+select pg_temp.assert_count((select count(*) from public.ideas where id='a4000000-0000-0000-0000-000000000001'), 0, 'RLS rejects personal account');
+reset role;
+select set_config('spark.allow_non_ecc_auth_for_development', 'false', true);
 
 -- Anonymous API reads remain limited to public data.
 select set_config('request.jwt.claim.sub', '', true);

@@ -58,6 +58,10 @@ export type Team = {
   id: string;
   idea_id: string;
   idea_title: string;
+  idea_description: string;
+  idea_background: string | null;
+  idea_tags: string[];
+  idea_image_positions: number[];
   leader_public_id: string;
   status: string;
   member_count: number;
@@ -73,6 +77,16 @@ export type TeamMember = {
   joined_at: string;
 };
 export type TeamDetail = Team & { members: TeamMember[] };
+export type TeamDecision = {
+  id: string;
+  title: string;
+  body: string;
+  status: "undecided" | "decided";
+  author_public_id: string;
+  author_name: string;
+  created_at: string;
+  updated_at: string;
+};
 export type TeamMessage = {
   id: string;
   sender_public_id: string;

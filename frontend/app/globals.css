@@ -304,6 +304,35 @@ button.detail-author-identity { padding: 0; border: 0; background: transparent; 
 .skill-option { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 2px; color: #45484e; font-size: 14px; }
 .skill-option input { width: 17px; height: 17px; margin: 0; accent-color: #3048a4; }
 .logout-button { margin-top: 28px; border-color: #dfe1e4; background: transparent; font-size: 14px; }
+.screen-scroll.scroll-chat:has(> .team-section-tabs) { top: 58px; padding-top: 14px; }
+.screen-scroll.scroll-team-info { top: 58px; bottom: 0; padding-top: 14px; }
+.tabs.team-section-tabs { position: sticky; top: 0; z-index: 4; height: 44px; margin: -2px 0 14px; padding: 3px; gap: 4px; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 3px 10px #1820330a; }
+.tabs.team-section-tabs .tab { min-width: 0; flex: 1; border-radius: 10px; font-size: 13px; }
+.tabs.team-section-tabs .tab.is-selected { background: #171719; color: white; }
+.tabs.team-section-tabs .tab.is-selected::after { display: none; }
+.team-idea-panel { margin-bottom: 16px; }
+.team-idea-panel .eyebrow { color: #777b82; font-size: 12px; font-weight: 600; }
+.team-idea-panel h1 { margin: 8px 0 12px; }
+.team-idea-description, .team-idea-background p { margin: 0; color: #45484e; font-size: 14px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.team-idea-background { margin-top: 16px; padding: 13px; border-radius: 13px; background: #f6f7f8; }
+.team-idea-background b { display: block; margin-bottom: 6px; font-size: 12px; }
+.team-idea-panel .tag-row { margin-top: 14px; }
+.team-decisions { display: grid; gap: 14px; padding-bottom: 18px; }
+.team-section-heading h2 { margin: 0 0 5px; font-size: 17px; }
+.team-section-heading p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.team-decision-form { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: white; }
+.team-decision-form .field-label { margin-top: 3px; }
+.team-decision-form .text-area { min-height: 90px; }
+.team-decision-form .primary-button { min-height: 42px; margin-top: 3px; }
+.team-decision-list { display: grid; gap: 10px; }
+.team-decision-card { padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: white; }
+.team-decision-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.team-decision-heading h3 { min-width: 0; margin: 2px 0 8px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.team-decision-card p { margin: 0 0 10px; color: #555961; font-size: 13px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.team-decision-card small { color: #858991; font-size: 11px; }
+.decision-status { flex: 0 0 auto; padding: 5px 9px; border: 1px solid #e0e2e5; border-radius: 99px; background: #f6f7f8; color: #737780; font-size: 11px; }
+.decision-status.is-decided { border-color: #b7e0ca; background: #e9f6ee; color: #2e8b65; }
+.decision-status:disabled { cursor: default; opacity: .8; }
 .detail-card { border-color: #e3e5e8; border-radius: 18px; padding: 13px; box-shadow: none; }
 .detail-card h1 { margin-top: 10px; }
 .detail-description { line-height: 1.7; }

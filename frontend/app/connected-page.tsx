@@ -469,8 +469,10 @@ export default function ConnectedPage() {
     else applyMutation.mutate(ideaId);
   }
 
+  const notMine = (idea: Idea) => !me.data?.public_id || idea.author_public_id !== me.data.public_id;
+  const homeIdeas = (feedQuery.data?.items ?? []).filter(notMine);
   const searchResults = (searchState.data?.pages.flatMap(result => result.items) ?? [])
-    .filter(idea => selectedTags.every(tag => idea.tags.includes(tag)));
+    .filter(idea => notMine(idea) && selectedTags.every(tag => idea.tags.includes(tag)));
   const activeIdea = detailQuery.data;
   const replyTarget = proposalItems.find(item => item.id === replyingTo);
   const replyColors = new Map<string, string>();
@@ -536,7 +538,7 @@ export default function ConnectedPage() {
         <Tabs className="home-tabs" items={homeTabs} selected={homeTab} onSelect={setHomeTab}/>
         {feedQuery.isPending ? <p className="loading-state">アイデアを読み込んでいます…</p>
           : feedQuery.error ? <EmptyState title="読み込みに失敗しました" detail={errorMessage(feedQuery.error)}/>
-          : feedQuery.data?.items.length ? renderFeed(feedQuery.data.items)
+          : homeIdeas.length ? renderFeed(homeIdeas)
           : <EmptyState title="まだアイデアがありません" detail="最初のアイデアを投稿して、仲間を集めましょう。"/>}
       </>}
 
@@ -733,8 +735,9 @@ function IdeaDetailView({ idea, replyCount, isOwner, ownSkill, applicationStatus
 
 function ApplicationCollection({ loading, applications, onOpen, onWithdraw }: { loading: boolean; applications: { id: string; idea_id: string; idea_title?: string; message: string; status: string }[]; onOpen: (id: string) => void; onWithdraw: (id: string) => void }) {
   if (loading) return <p className="loading-state">参加申請を読み込んでいます…</p>;
-  if (!applications.length) return <EmptyState title="参加申請はありません" detail="気になるアイデアの詳細から参加を希望できます。"/>;
-  return <div className="application-list">{applications.map(application => <article className="application-row" key={application.id}><button onClick={() => onOpen(application.idea_id)}><b>{application.idea_title ?? "アイデア"}</b><span>{application.message}</span><small>状態：{application.status === "pending" ? "確認待ち" : application.status === "approved" ? "承認済み" : application.status === "rejected" ? "見送り" : "取り消し済み"}</small></button>{application.status === "pending" && <button className="decline-button" onClick={() => onWithdraw(application.id)}>取り消す</button>}</article>)}</div>;
+  const visibleApplications = applications.filter(application => application.status !== "approved");
+  if (!visibleApplications.length) return <EmptyState title="参加申請はありません" detail="承認された申請はここから消えます。気になるアイデアの詳細から参加を希望できます。"/>;
+  return <div className="application-list">{visibleApplications.map(application => <article className="application-row" key={application.id}><button onClick={() => onOpen(application.idea_id)}><b>{application.idea_title ?? "アイデア"}</b><span>{application.message}</span><small>状態：{application.status === "pending" ? "確認待ち" : application.status === "approved" ? "承認済み" : application.status === "rejected" ? "見送り" : "取り消し済み"}</small></button>{application.status === "pending" && <button className="decline-button" onClick={() => onWithdraw(application.id)}>取り消す</button>}</article>)}</div>;
 }
 
 function OwnerApplications({ loading, applications, onApprove, onReject }: { loading: boolean; applications: { id: string; user_name?: string; message: string; status: string }[]; onApprove: (id: string) => void; onReject: (id: string) => void }) {

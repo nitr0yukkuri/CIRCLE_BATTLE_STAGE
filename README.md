@@ -23,6 +23,10 @@ API のヘルスチェックは http://localhost:8000/health、開発用 OpenAPI
 
 npm run env:local は、ローカル Supabase から取得した JWT secret、DB URL、公開キー、service role key を Git 管理外のファイルに保存します。service role key は API 用の .env にだけ置き、NEXT_PUBLIC_* 変数には設定しないでください。ローカルで Microsoft ログインを使うには、ルートの `.env` に `SUPABASE_AUTH_EXTERNAL_AZURE_CLIENT_ID` と `SUPABASE_AUTH_EXTERNAL_AZURE_SECRET` を設定し、Microsoft Entra のアプリ登録に `http://localhost:54321/auth/v1/callback` をリダイレクト URI として登録します。設定後は `npm run supabase:stop` と `npm run supabase:start` で Auth を再起動します。秘密値は Git に追加しないでください。
 
+ローカルで認証済み画面とAPIを試す場合は、ログイン画面の「ローカルテストログイン」を使えます。ローカルSupabaseに `@ecc.ac.jp` のテストユーザーを作成します。メール確認を無効にしたローカル環境でのみ表示され、実在のMicrosoftアカウントや学校の認証設定は使いません。
+
+ローカルAPIでは、SupabaseへのDocker内部接続先とJWTの発行者URLを分けます。`.env` の `SUPABASE_URL` は `http://host.docker.internal:54321`、`SUPABASE_AUTH_ISSUER` は `http://localhost:54321/auth/v1` にしてください。
+
 API は各リクエストのJWT claimをトランザクション内に設定し、`spark_api_anon` または `spark_api_authenticated` ロールへ切り替えてSQLを実行します。これらはRLSを迂回しないバックエンド専用ロールです。`DATABASE_URL` はそのロールと、通知・AI利用量のサーバー専用処理に使う `service_role` へ `SET ROLE` できるDB接続である必要があります（ローカルSupabaseでは通常 `postgres` 接続です）。アプリの通常のアイデア・チーム操作はユーザー単位のRLSで制限します。
 
 ## バックエンド
@@ -40,7 +44,7 @@ FastAPI は以下の領域を実装しています。
 - チームで承認する仕様書と、同じ承認版から作る3種類のPDF
 - ブロック、通報送信、問い合わせ、規約同意
 
-今回の内部設計変更はバックエンド API と DB が対象です。フロントエンドは変更していません。PGlite上で認証ロールを使ったRLSと申請・承認・チーム・チャットのDBフローを確認できます。実Supabaseで2人のアカウントを使う画面操作確認は別途必要です。ローカル起動で公開・ホスティング環境は作成しません。
+今回の内部設計変更はバックエンド API と DB が中心です。フロントエンドには、ローカル開発でのみ使える認証ドメイン切替をコールバックに追加しています。PGlite上で認証ロールを使ったRLSと申請・承認・チーム・チャットのDBフローを確認できます。実Supabaseで2人のアカウントを使う画面操作確認は別途必要です。ローカル起動で公開・ホスティング環境は作成しません。
 
 ## AI の費用とデータ
 

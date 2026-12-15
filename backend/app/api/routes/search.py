@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import Connection
 
-from app.api.routes.ideas import IdeaCard, IdeaPage, _IDEA_SELECT
+from app.api.routes.ideas import IdeaCard, IdeaPage, _HIDE_OWN_AND_JOINED_TEAM_IDEAS, _IDEA_SELECT
 from app.core.auth import AuthenticatedUser, get_optional_current_user
 from app.core.config import get_settings
 from app.core.database import get_optional_db_connection
@@ -23,13 +23,18 @@ router = APIRouter(tags=["search"])
 
 def _keyword_rows(connection: Connection, term: str, pattern: str, user_id: UUID | None) -> list[dict]:
     block = "(%s::uuid is null or i.author_id=%s or not exists (select 1 from public.blocks b where (b.blocker_id=%s and b.blocked_id=i.author_id) or (b.blocker_id=i.author_id and b.blocked_id=%s)))"
+    joined_team_filter = f"and {_HIDE_OWN_AND_JOINED_TEAM_IDEAS}" if user_id is not None else ""
     base_query = _IDEA_SELECT + f"""
         where i.visibility='public' and i.status in ('recruiting','closed') and i.deleted_at is null
-          and {block}
+          and {block} {joined_team_filter}
           and (i.title ilike %s or i.description ilike %s
                or exists(select 1 from public.idea_tags st join public.tags sg on sg.id=st.tag_id where st.idea_id=i.id and sg.name ilike %s))
         group by i.id,p.public_id,p.anonymous_name
         """
+    params: list[object] = [term,term,term,user_id,user_id,user_id,user_id,user_id,user_id]
+    if user_id is not None:
+        params.extend((user_id,user_id))
+    params.extend((pattern,pattern,pattern))
     return connection.execute(
         f"""
         select feed.*,
@@ -40,7 +45,7 @@ def _keyword_rows(connection: Connection, term: str, pattern: str, user_id: UUID
         order by relevance desc,feed.published_at desc nulls last,feed.id desc
         limit 5000
         """,
-        (term,term,term,user_id,user_id,user_id,user_id,user_id,user_id,pattern,pattern,pattern),
+        tuple(params),
     ).fetchall()
 
 
@@ -57,7 +62,7 @@ def _semantic_rows(connection: Connection, term: str, user_id: UUID) -> list[dic
     block = "(%s::uuid is null or i.author_id=%s or not exists (select 1 from public.blocks b where (b.blocker_id=%s and b.blocked_id=i.author_id) or (b.blocker_id=i.author_id and b.blocked_id=%s)))"
     base_query = _IDEA_SELECT + f"""
         where i.visibility='public' and i.status in ('recruiting','closed') and i.deleted_at is null
-          and {block}
+          and {block} and {_HIDE_OWN_AND_JOINED_TEAM_IDEAS}
         group by i.id,p.public_id,p.anonymous_name
         """
     rows = connection.execute(
@@ -70,7 +75,7 @@ def _semantic_rows(connection: Connection, term: str, user_id: UUID) -> list[dic
         order by feed.published_at desc nulls last,feed.id desc
         limit 5000
         """,
-        (term,term,term,user_id,user_id,user_id,user_id,user_id,user_id),
+        (term,term,term,user_id,user_id,user_id,user_id,user_id,user_id,user_id,user_id),
     ).fetchall()
     vectors = stored_vectors(connection,[UUID(row["id"]) for row in rows],settings.gemini_embedding_model)
     if not vectors:
