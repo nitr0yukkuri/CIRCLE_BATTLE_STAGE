@@ -121,8 +121,8 @@ def get_optional_db_connection(
 
 
 @contextmanager
-def user_scoped_connection(pool: ConnectionSource, user: AuthenticatedUser) -> Iterator[Connection]:
-    """Open a short transaction using this verified caller's RLS role."""
+def user_scoped_connection(pool: ConnectionSource, user: AuthenticatedUser | None) -> Iterator[Connection]:
+    """Open a short transaction using the caller's authenticated or anonymous RLS role."""
     with pool.connection() as connection:
         _set_request_role(connection, user)
         yield connection

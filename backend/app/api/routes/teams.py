@@ -262,6 +262,9 @@ def approve_application(
     if app is None:
         raise HTTPException(status_code=404, detail="Application not found")
     idea = _lock_idea(connection,app["idea_id"])
+    app = connection.execute("select idea_id,user_id,status from public.applications where id=%s", (application_id,)).fetchone()
+    if app is None:
+        raise HTTPException(status_code=404, detail="Application not found")
     existing_team = connection.execute("select leader_id,status from public.teams where idea_id=%s", (app["idea_id"],)).fetchone()
     expected_approver = existing_team["leader_id"] if existing_team else idea["author_id"]
     if expected_approver != user.id:
@@ -270,10 +273,15 @@ def approve_application(
         raise HTTPException(status_code=409, detail="Application is no longer pending")
     if idea["visibility"] != "public" or idea["status"] != "recruiting" or idea["deleted_at"] is not None:
         raise HTTPException(status_code=409, detail="This idea is not recruiting")
-    team = connection.execute(
-        "insert into public.teams(idea_id,leader_id) values (%s,%s) on conflict(idea_id) do update set idea_id=excluded.idea_id returning id,leader_id,status",
-        (app["idea_id"],user.id),
-    ).fetchone()
+    if existing_team:
+        team = connection.execute(
+            "select id,leader_id,status from public.teams where idea_id=%s", (app["idea_id"],)
+        ).fetchone()
+    else:
+        team = connection.execute(
+            "insert into public.teams(idea_id,leader_id) values (%s,%s) returning id,leader_id,status",
+            (app["idea_id"],user.id),
+        ).fetchone()
     if team["leader_id"] != user.id or team["status"] != "active":
         raise HTTPException(status_code=409, detail="The existing team cannot accept members")
     leader_membership = connection.execute(
@@ -304,8 +312,7 @@ def approve_application(
         )
     count = connection.execute("select count(*)::int as n from public.team_members where team_id=%s and left_at is null", (team["id"],)).fetchone()["n"]
     connection.execute("update public.applications set status='approved',decided_at=now() where id=%s and status='pending'", (application_id,))
-    if count >= idea["max_members"]:
-        connection.execute("update public.ideas set status='closed' where id=%s", (app["idea_id"],))
+    connection.execute("select spark_rls.close_team_idea_if_full(%s)", (team["id"],))
     enqueue_notification(connection,user_id=str(app["user_id"]),kind="approval",title="参加申請が承認されました",body=f"「{idea['title']}」のチームに参加しました。",reference_type="team",reference_id=str(team["id"]))
     return _team_summary(connection,team["id"])
 
@@ -378,13 +385,9 @@ def my_invitations(
 ) -> list[dict]:
     return connection.execute(
         """
-        select v.id::text,v.team_id::text,i.title as idea_title,p.anonymous_name as inviter_name,
-               v.message,v.status,v.created_at
-        from public.invitations v join public.teams t on t.id=v.team_id
-        join public.ideas i on i.id=t.idea_id join public.profiles p on p.user_id=v.inviter_id
-        where v.invitee_id=%s and v.status='pending' order by v.created_at desc
+        select id::text,team_id::text,idea_title,inviter_name,message,status,created_at
+        from spark_rls.pending_invitations() order by created_at desc
         """,
-        (user.id,),
     ).fetchall()
 
 
@@ -399,21 +402,23 @@ def accept_invitation(
         raise HTTPException(status_code=404, detail="Invitation not found")
     if invite["status"] != "pending":
         raise HTTPException(status_code=409, detail="Invitation is no longer pending")
-    team = connection.execute("select idea_id from public.teams where id=%s", (invite["team_id"],)).fetchone()
-    if team is None:
-        raise HTTPException(status_code=404, detail="Team not found")
-    idea = _lock_idea(connection,team["idea_id"])
-    current_team = connection.execute("select id,leader_id,status from public.teams where id=%s", (invite["team_id"],)).fetchone()
-    if current_team["status"] != "active" or idea["deleted_at"] is not None:
-        raise HTTPException(status_code=409, detail="This team is no longer accepting members")
-    count = connection.execute("select count(*)::int as n from public.team_members where team_id=%s and left_at is null", (invite["team_id"],)).fetchone()["n"]
-    if count >= idea["max_members"]:
+    team = connection.execute(
+        "select * from spark_rls.lock_pending_invitation(%s)", (invitation_id,)
+    ).fetchone()
+    if team is None or team["team_status"] != "active" or team["deleted_at"] is not None:
+        raise HTTPException(status_code=409, detail="This invitation is no longer available")
+    if team["member_count"] >= team["max_members"]:
         raise HTTPException(status_code=409, detail="Team is full")
+    already_member = connection.execute(
+        "select 1 from public.team_members where team_id=%s and user_id=%s and left_at is null",
+        (invite["team_id"],user.id),
+    ).fetchone()
+    if already_member:
+        raise HTTPException(status_code=409, detail="You are already a team member")
     connection.execute("insert into public.team_members(team_id,user_id,role) values (%s,%s,'member') on conflict(team_id,user_id) do update set left_at=null,joined_at=now(),role='member'", (invite["team_id"],user.id))
     connection.execute("update public.invitations set status='accepted',decided_at=now() where id=%s and status='pending'", (invitation_id,))
-    if count + 1 >= idea["max_members"]:
-        connection.execute("update public.ideas set status='closed' where id=%s", (team["idea_id"],))
-    enqueue_notification(connection,user_id=str(current_team["leader_id"]),kind="approval",title="招待が承認されました",body=f"「{idea['title']}」にメンバーが参加しました。",reference_type="team",reference_id=str(invite["team_id"]))
+    connection.execute("select spark_rls.close_team_idea_if_full(%s)", (invite["team_id"],))
+    enqueue_notification(connection,user_id=str(team["leader_id"]),kind="approval",title="招待が承認されました",body=f"「{team['idea_title']}」にメンバーが参加しました。",reference_type="team",reference_id=str(invite["team_id"]))
     return _team_summary(connection,invite["team_id"])
 
 
@@ -551,9 +556,9 @@ def dissolve_team(
     connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     team = _require_team_member(connection,team_id,user.id,leader=True)
-    connection.execute("update public.teams set status='dissolved' where id=%s", (team_id,))
     connection.execute("update public.ideas set status='archived',visibility='team_only' where id=%s", (team["idea_id"],))
     connection.execute("update public.recruitments set status='closed',updated_at=now() where team_id=%s and status='open'", (team_id,))
+    connection.execute("update public.teams set status='dissolved' where id=%s", (team_id,))
 
 
 @router.put("/teams/{team_id}/recruitment", response_model=TeamSummary)

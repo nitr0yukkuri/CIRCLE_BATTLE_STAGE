@@ -110,7 +110,8 @@ def create_specification(
     connection: Connection=Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
     _require_team_member(connection,team_id,user.id)
-    connection.execute("select id from public.teams where id=%s for update",(team_id,))
+    # Serialize version creation for all active team members.
+    connection.execute("select pg_advisory_xact_lock(hashtextextended('specification:' || %s::text, 0))",(str(team_id),))
     active_draft=connection.execute("select id from public.specifications where team_id=%s and status='draft' limit 1",(team_id,)).fetchone()
     if active_draft:
         raise HTTPException(status_code=409,detail="Edit the current draft before creating another version")

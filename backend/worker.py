@@ -42,9 +42,9 @@ class Default(WorkerEntrypoint):
                 raise RuntimeError("The Hyperdrive binding is missing")
             count = 0
             deadline = monotonic() + 45
-            for _ in range(4):
+            while monotonic() < deadline:
                 processed = process_outbox_batch(source, batch_size=5)
                 count += processed
-                if processed < 5 or monotonic() >= deadline:
+                if processed < 5:
                     break
             print(f"Notification outbox processed {count} events")
