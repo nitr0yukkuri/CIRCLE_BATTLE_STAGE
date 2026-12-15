@@ -1,0 +1,119 @@
+"use client";
+
+import { ApiError,sparkApi } from "@/lib/api";
+import type { Idea } from "@/lib/contracts";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft,Bell,Bookmark,Check,ChevronDown,ChevronRight,Heart,Home,Megaphone,MessageCircle,Plus,RefreshCw,Reply,Search,Send,Sparkles,Upload,UserRound,UserRoundPlus,UsersRound,X } from "lucide-react";
+import { useEffect,useId,useState } from "react";
+
+export const anonymousAvatarPalette = ["#4F46E5", "#0F766E", "#BE185D", "#B45309", "#7C3AED", "#047857", "#0369A1", "#A21CAF"];
+const iconComponents = {
+  home: Home, search: Search, plus: Plus, group: UsersRound, bell: Bell, reply: Reply, addUser: UserRoundPlus, back: ArrowLeft,
+  send: Send, chat: MessageCircle, bookmark: Bookmark, heart: Heart, upload: Upload, spark: Sparkles, close: X, check: Check,
+  chevronDown: ChevronDown, chevronRight: ChevronRight, refresh: RefreshCw, megaphone: Megaphone,
+} as const;
+type IconName = keyof typeof iconComponents;
+
+export function paletteIndex(value: string) {
+  const hash = [...value].reduce((total, char) => (Math.imul(total, 31) + char.charCodeAt(0)) | 0, 0);
+  return (hash >>> 0) % anonymousAvatarPalette.length;
+}
+
+export function randomAvatarColor() {
+  return anonymousAvatarPalette[Math.floor(Math.random() * anonymousAvatarPalette.length)];
+}
+
+export function displaySkill(skill?: string) {
+  if (skill === "フロントエンド") return "フロント";
+  if (skill === "バックエンド") return "バック";
+  return skill;
+}
+
+export function Icon({ name, size = 22, filled = false, strokeWidth = 1.8 }: { name: string; size?: number; filled?: boolean; strokeWidth?: number }) {
+  const LucideIcon = iconComponents[name as IconName] ?? Sparkles;
+  return <LucideIcon size={size} strokeWidth={strokeWidth} fill={filled ? "currentColor" : "none"} aria-hidden="true" />;
+}
+
+export function Header({ title = "waku", onBack, onProfile, right }: { title?: string; onBack?: () => void; onProfile?: () => void; right?: React.ReactNode }) {
+  return <header className="topbar">{onBack && <button className="icon-button back-button" aria-label="戻る" onClick={onBack}><Icon name="back" /></button>}<div className="brand-title">{title}</div><div className="topbar-actions">{right}{onProfile && <button className="profile-button" aria-label="アカウント" onClick={onProfile}>匿</button>}</div></header>;
+}
+
+export function Tabs({ items, selected, onSelect, className = "" }: { items: string[]; selected: string; onSelect: (value: string) => void; className?: string }) {
+  return <div className={`tabs ${className}`.trim()} role="tablist">{items.map(item => <button key={item} role="tab" aria-selected={selected === item} className={`tab ${selected === item ? "is-selected" : ""}`} onClick={() => onSelect(item)}>{item}</button>)}</div>;
+}
+
+export function Avatar({ color, label, size = "medium" }: { color?: string; label?: string; size?: "small" | "medium" | "large" }) {
+  return <span className={`avatar avatar-${size}`} style={color ? { backgroundColor: color, color: "#fff" } : undefined}>
+    {label || <UserRound className="avatar-person" aria-hidden="true" strokeWidth={2.1}/>}
+  </span>;
+}
+
+export function RandomAnonymousAvatar({ size = "medium" }: { size?: "small" | "medium" | "large" }) {
+  const instanceId = useId();
+  const [color, setColor] = useState(() => anonymousAvatarPalette[paletteIndex(instanceId)]);
+  useEffect(() => setColor(randomAvatarColor()), []);
+  return <Avatar color={color} size={size}/>;
+}
+
+export function IdeaImageGallery({ idea }: { idea: Idea }) {
+  const imageUrls = useQuery({
+    queryKey: ["ideas", idea.id, "signed-images"],
+    queryFn: async () => {
+      const urls = await Promise.all(idea.image_positions.map((position) => sparkApi.ideaImageUrl(idea.id, position).catch(() => null)));
+      return urls.filter((image): image is NonNullable<typeof image> => Boolean(image));
+    },
+    enabled: idea.image_positions.length > 0,
+    staleTime: 50 * 60 * 1000,
+  });
+  if (!imageUrls.data?.length) return null;
+  return <div className="idea-image-gallery">{imageUrls.data.map((image, index) => <img key={`${idea.id}-${index}`} src={image.signed_url} alt={`${idea.title} の画像 ${index + 1}`} loading="lazy"/>)}</div>;
+}
+
+export function relativeTime(value: string): string {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));
+  if (minutes < 1) return "たった今";
+  if (minutes < 60) return `${minutes}分前`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}時間前`;
+  return `${Math.floor(hours / 24)}日前`;
+}
+
+export function TagList({ tags }: { tags: string[] }) {
+  return <div className="tag-row">{tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>;
+}
+
+export function LoadingState({ children }: { children: React.ReactNode }) {
+  return <p className="loading-state">{children}</p>;
+}
+
+export function FeedCard({ idea, onOpen, onDirectReply, onLike, onSave, currentUserId, ownSkill }: {
+  idea: Idea; onOpen: () => void; onDirectReply: () => void; onLike: () => void; onSave: () => void;
+  currentUserId?: string; ownSkill?: string;
+}) {
+  const own = Boolean(currentUserId && currentUserId === idea.author_public_id);
+  const skill = own ? ownSkill : idea.author_skills?.[0];
+  const statusLabel = idea.status === "recruiting" ? "募集中" : idea.status === "draft" ? "下書き" : idea.status === "archived" ? "アーカイブ" : "募集終了";
+  return <article className="idea-card" tabIndex={0} aria-label={`${idea.title} の詳細を開く`} onClick={onOpen} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onOpen(); } }}>
+    <div className="idea-meta"><RandomAnonymousAvatar size="small"/><span className="anonymous-name author-identity"><span>{own ? "自分" : "匿名ユーザー"}</span>{skill && <span className="author-role">{displaySkill(skill)}</span>}</span><span className="idea-time">{relativeTime(idea.created_at)}</span><span className={`status-badge ${idea.status !== "recruiting" ? "status-closed" : ""}`}>{statusLabel}</span></div>
+    <button className="card-title-button" onClick={event => { event.stopPropagation(); onOpen(); }}><h2>{idea.title}</h2></button>
+    <p className="idea-description">{idea.description}</p>
+    <IdeaImageGallery idea={idea}/>
+    <TagList tags={idea.tags}/>
+    <div className="idea-actions">
+      <button className="metric-button" onClick={event => { event.stopPropagation(); onDirectReply(); }} aria-label="アイデアに返信"><Icon name="chat" size={15}/>{idea.proposals}</button>
+      <button className={`metric-button ${idea.is_liked ? "liked" : ""}`} onClick={event => { event.stopPropagation(); onLike(); }} aria-label="いいね" aria-pressed={idea.is_liked}><Icon name="heart" size={17} filled={idea.is_liked}/>{idea.likes}</button>
+      <button className={`metric-button ${idea.is_bookmarked ? "saved" : ""}`} onClick={event => { event.stopPropagation(); onSave(); }} aria-label="保存" aria-pressed={idea.is_bookmarked}><Icon name="bookmark" size={16} filled={idea.is_bookmarked}/>{idea.is_bookmarked ? "保存済み" : "保存"}</button>
+    </div>
+  </article>;
+}
+
+export function EmptyState({ title, detail }: { title: string; detail: string }) {
+  return <div className="empty-state"><span><Icon name="search" size={32}/></span><b>{title}</b><p>{detail}</p></div>;
+}
+
+
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  return error instanceof Error ? error.message : "時間をおいてもう一度お試しください。";
+}

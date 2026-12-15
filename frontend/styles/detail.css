@@ -1,0 +1,38 @@
+
+.logout-button { width: 100%; margin: 16px 0; min-height: 39px; border: 1px solid #e5e6e8; border-radius: 11px; background: white; color: #777b82; font-size: 13px; }
+.detail-card { padding: 14px; border: 1px solid #e1e3e6; border-radius: 20px; background: white; box-shadow: 0 4px 14px #0000000a; }
+.detail-author { display: flex; align-items: center; gap: 8px; color: #777b82; font-size: 12px; }
+.detail-author-identity .author-role { font-size: 11px; }
+.detail-time { margin-left: auto; font-size: 11px; }
+.detail-author .status-badge { margin-left: 0; }
+.detail-card h1 { margin: 14px 0 12px; font-size: 20px; line-height: 1.45; font-weight: 700; }
+.detail-description { margin: 0; color: #45484e; font-size: 15px; line-height: 1.8; }
+.detail-card .tag-row { margin-top: 16px; }
+.detail-stats { display: flex; align-items: center; gap: 16px; padding: 10px 0 12px; }
+.detail-stats span { color: #777b82; font-size: 14px; }
+.detail-join { width: 100%; min-height: 41px; }
+.reply-list { display: grid; gap: 5px; margin-top: 17px; }
+.reply-thread-node { position: relative; min-width: 0; }
+.reply-children { position: relative; display: grid; gap: 6px; margin: 8px 0 0 22px; }
+.reply-children::before { content: ""; position: absolute; top: 0; bottom: 0; left: -8px; width: 1px; background: #cbd1d8; pointer-events: none; }
+.reply-children > .reply-thread-node:last-child::after { content: ""; position: absolute; z-index: 2; left: -8px; top: 17px; bottom: 0; width: 1px; background: var(--canvas); pointer-events: none; }
+.reply-card { display: flex; align-items: flex-start; gap: 9px; padding: 10px 3px; border-bottom: 1px solid #f0f1f2; }
+.reply-card-has-replies { position: relative; }
+.reply-card-has-replies::after { content: ""; position: absolute; z-index: 0; left: 13.5px; top: 19px; bottom: -8px; width: 1px; background: #cbd1d8; pointer-events: none; }
+.reply-card-nested.reply-card-has-replies::after { top: 16px; }
+.reply-body { flex: 1; min-width: 0; }
+.reply-author { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: 13px; }
+.reply-author-identity { display: grid; gap: 1px; }
+.reply-author b { font-weight: 400; line-height: 1.2; }
+.reply-author span { color: #a0a3a9; font-size: 11px; }
+.reply-author .reply-time { margin-left: auto; line-height: 1.3; }
+.reply-author .reply-role { color: #858a92; font-size: 11px; line-height: 1.2; white-space: nowrap; }
+.reply-body p { margin: 5px 0 6px; font-size: 13px; line-height: 1.5; }
+.reply-body button { padding: 0; border: 0; display: inline-flex; align-items: center; gap: 4px; background: transparent; color: #7e8289; font-size: 11px; }
+.reply-composer { display: flex; gap: 8px; align-items: center; padding: 10px 0 3px; }
+.reply-composer input, .message-composer input { min-width: 0; flex: 1; height: 40px; padding: 0 13px; border: 1px solid #e1e3e6; border-radius: 99px; outline: none; font-size: 13px; }
+.round-send { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; border: 0; border-radius: 50%; background: #171719; color: white; }
+.conversation-context { min-height: 44px; display: flex; align-items: center; gap: 10px; margin: 0 -9px 20px; padding: 0 12px; border: 1px solid #eceef0; border-radius: 10px; background: white; color: #24262a; font-size: 14px; font-weight: 600; box-shadow: 0 5px 14px #18203312; }
+.conversation-context svg { flex: 0 0 auto; color: #454950; }
+.messages-list { display: grid; gap: 15px; padding-bottom: 15px; }
+.incoming-message { display: flex; align-items: flex-start; gap: 8px; max-width: 94%; }

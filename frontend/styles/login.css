@@ -1,0 +1,21 @@
+
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 7px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.login-shell { background: #f2f3f5; }
+.login-content { position: absolute; inset: 0; padding: 24px 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.login-brand { margin-bottom: 32px; }
+.login-brand h1 { margin: 0; color: #171719; font-size: 36px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
+.eyebrow { margin: 6px 0 0; color: #37393e; font-size: 13px; letter-spacing: 0; }
+.login-copy { margin: 0 0 18px; color: #171719; font-size: clamp(13px, 3.8vw, 16px); line-height: 1.5; font-weight: 500; white-space: nowrap; }
+.auth-error { color: #b42318; font-size: 15px; line-height: 1.5; margin: 10px 0 0; }
+.microsoft-button { width: 100%; max-width: 360px; min-height: 48px; position: relative; border-radius: 999px; background: #171719; font-size: 15px; }
+.microsoft-button:hover { background: #303135; }
+.microsoft-mark { position: static; width: 16px; height: 16px; flex: 0 0 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.microsoft-mark i:nth-child(1) { background: #f35325; }.microsoft-mark i:nth-child(2) { background: #81bc06; }.microsoft-mark i:nth-child(3) { background: #05a6f0; }.microsoft-mark i:nth-child(4) { background: #ffba08; }
+.text-link { align-self: center; margin-top: 16px; border: 0; background: transparent; color: #737780; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 430px) { .viewport { place-items: stretch; background: white; } .app-shell { width: 100vw; height: 100dvh; min-height: 560px; border: 0; border-radius: 0; box-shadow: none; } }
+@media (max-height: 720px) { .app-shell { min-height: 560px; } .login-content { padding: 18px 27px; } .login-brand { margin-bottom: 22px; } }
+
+/* Updated to match the latest Spark screens in Figma. */
+:root { --canvas: #f5f6f8; --border: #e2e4e7; --green: #29966a; --green-bg: #e8f7ee; }
+.app-shell { background: var(--canvas); }
+.topbar { background: #fff; }

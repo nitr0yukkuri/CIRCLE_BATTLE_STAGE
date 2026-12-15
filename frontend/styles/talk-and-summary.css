@@ -1,0 +1,25 @@
+
+.bubble-column { display: grid; gap: 4px; }
+.message-name { color: #7b7f86; font-size: 11px; }
+.chat-bubble { width: fit-content; max-width: 100%; padding: 10px 12px; border-radius: 15px; font-size: 14px; line-height: 1.55; }
+.incoming-bubble { border: 1px solid #dfe2e6; background: #f2f3f5; border-top-left-radius: 5px; }
+.outgoing-message { display: flex; justify-content: flex-end; }
+.outgoing-message .bubble-column { justify-items: end; max-width: 76%; }
+.outgoing-bubble { background: #171719; color: white; border-top-right-radius: 5px; }
+.bubble-column time { color: #a3a6ac; font-size: 10px; }
+.message-composer { height: 82px; position: absolute; z-index: 5; bottom: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid #e7e8ea; background: white; }
+.attach-button { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; border: 0; border-radius: 50%; background: #f3f4f5; }
+.summary-screen { padding-top: 6px; }
+.summary-heading { display: flex; align-items: center; gap: 11px; padding: 15px 1px 17px; }
+.summary-spark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: #eff1f9; color: #5969a7; }
+.summary-heading h2 { margin: 0 0 4px; font-size: 17px; }
+.summary-heading p { margin: 0; color: #858991; font-size: 12px; }
+.summary-card { padding: 13px 14px; margin-bottom: 10px; border: 1px solid #e7e8eb; border-radius: 15px; background: white; }
+.summary-card h3 { margin: 0 0 8px; font-size: 14px; }
+.summary-card p, .summary-card li { color: #686c74; font-size: 13px; line-height: 1.7; }
+.summary-card p { margin: 0; }
+.summary-card ul { margin: 0; padding-left: 17px; }
+.todo-row { display: flex; align-items: center; gap: 8px; margin-top: 9px; color: #686c74; font-size: 13px; }
+.todo-box { width: 14px; height: 14px; border: 1px solid #cfd2d7; border-radius: 4px; }
+.summary-refresh { display: block; margin: 12px auto; border: 0; background: transparent; color: #6a728f; font-size: 13px; }
+.toast { position: absolute; z-index: 10; left: 50%; bottom: 92px; transform: translateX(-50%); max-width: calc(100% - 30px); padding: 10px 15px; border-radius: 99px; background: #25262a; color: white; box-shadow: 0 4px 14px #0003; white-space: nowrap; font-size: 13px; animation: toast-in .2s ease-out; }
