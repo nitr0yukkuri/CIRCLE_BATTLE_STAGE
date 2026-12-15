@@ -1,7 +1,8 @@
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import unquote, urlsplit, urlunsplit
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -44,6 +45,23 @@ class Settings(BaseSettings):
         case_sensitive=False,
         env_ignore_empty=True,
     )
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def strip_supabase_pooler_marker(cls, value: str) -> str:
+        """Remove the Supabase-only supa URI parameter unsupported by libpq."""
+        if not isinstance(value, str) or not value:
+            return value
+
+        parts = urlsplit(value)
+        query = "&".join(
+            parameter
+            for parameter in parts.query.split("&")
+            if unquote(parameter.partition("=")[0]) != "supa"
+        )
+        if query == parts.query:
+            return value
+        return urlunsplit(parts._replace(query=query))
 
     @property
     def allowed_origins(self) -> list[str]:
