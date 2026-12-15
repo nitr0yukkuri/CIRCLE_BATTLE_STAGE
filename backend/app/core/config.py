@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     ai_provider_order: str = "gemini,openai"
     gemini_model: str = "gemini/gemini-3.5-flash-lite"
     openai_model: str = "openai/gpt-6-luna"
+    gemini_embedding_model: str = "gemini-embedding-001"
     ai_daily_limit: int = 5
     ai_max_output_tokens: int = 1000
     ai_timeout_seconds: int = 20
