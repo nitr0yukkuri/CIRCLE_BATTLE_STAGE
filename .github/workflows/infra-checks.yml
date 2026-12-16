@@ -59,7 +59,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.14.1'
-      - run: node --test scripts/cloudflare-api-config.test.mjs scripts/cloudflare-smoke.test.mjs
+      - run: node --test scripts/cloudflare-api-config.test.mjs scripts/cloudflare-smoke.test.mjs scripts/cloudflare-rollback.test.mjs
 
   cloudflare-worker-build:
     runs-on: ubuntu-latest
@@ -189,6 +189,13 @@ jobs:
             echo 'A newer main commit exists; skipping this deployment.'
             echo 'current=false' >> "$GITHUB_OUTPUT"
           fi
+      - name: Record the current Worker versions for rollback
+        id: snapshot
+        if: steps.latest.outputs.current == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/cloudflare-rollback.mjs snapshot "$RUNNER_TEMP/worker-versions.json" spark-api-yrlq waku-frontend
       - name: Deploy the API Worker
         if: steps.latest.outputs.current == 'true'
         env:
@@ -214,8 +221,19 @@ jobs:
           WAKU_FRONTEND_URL: https://waku-frontend.kakeru-181115.workers.dev
           NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
         run: node scripts/cloudflare-smoke.mjs
+      - name: Roll back the Workers after a failed deployment
+        id: rollback
+        if: failure() && steps.latest.outputs.current == 'true' && steps.snapshot.outcome == 'success'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/cloudflare-rollback.mjs restore "$RUNNER_TEMP/worker-versions.json" "$GITHUB_SHA"
       - name: Explain recovery on failure
         if: failure()
         run: |
           echo '### Waku deployment failed' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Check the deployment steps and Worker versions before retrying. Recovery instructions are in infra/cloudflare-cicd.md.' >> "$GITHUB_STEP_SUMMARY"
+          if [ '${{ steps.rollback.outcome }}' = 'success' ]; then
+            echo 'The rollback step finished. Its log shows which Workers returned to their previous version and which had none to return to. Fix the problem and push again.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Check the deployment steps and Worker versions before retrying. Recovery instructions are in infra/cloudflare-cicd.md.' >> "$GITHUB_STEP_SUMMARY"
+          fi

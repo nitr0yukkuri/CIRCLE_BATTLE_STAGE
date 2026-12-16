@@ -26,6 +26,15 @@ Supabase の service role key、JWT secret、Microsoft Client Secret、AI キー
 3. GitHub の `main` に利用可能なブランチ保護を設定し、PR のテスト成功を必須にします。設定可能な項目は GitHub のプランと権限に依存します。
 4. 設定を確認してから CI/CD の変更を `main` にマージします。マージによる push で初回の本番公開が実行されます。結果は **Actions → Infrastructure checks** で確認します。
 
+## 公開に失敗したときの自動ロールバック
+
+公開の直前に、API と フロント の Worker が使っている現在のバージョンを記録します。API の公開、フロントの公開、公開後の確認のどれかが失敗した場合、両方の Worker を記録したバージョンへ自動で戻します（`scripts/cloudflare-rollback.mjs`）。
+
+- 戻すのは Worker のコードと配信ファイルだけです。Supabase のマイグレーションは戻りません。DB を変更する場合は、旧版の Worker でも動くようにしてから適用してください。
+- 初回公開など、記録できるバージョンがない Worker は戻せません。ジョブの警告に表示されます。
+- ロールバック自体が失敗した場合はジョブが赤くなり、`::error::` に手動で戻す Worker 名が出ます。Cloudflare の Deployments から直前のバージョンを選んで戻してください。
+- 新しい `main` が既にある場合は公開しないため、ロールバックも実行しません。
+
 ## 失敗時
 
 Actions の失敗したジョブを確認します。設定不足の場合は Secrets / Variables を修正し、該当する `main` の実行を再実行します。公開後の確認に失敗した場合、API とフロントのどちらまで公開されたかをログで確認します。必要に応じて Cloudflare の各 Worker の **Deployments** から正常だったバージョンへ戻してください。DB の変更は Worker のロールバックでは戻りません。
