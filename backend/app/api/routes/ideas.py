@@ -269,6 +269,24 @@ def _recommended_order(
         row.pop("_base_score", None)
     return ordered
 
+
+def _page(rows: list[dict], cursor: str | None, limit: int, sort: str) -> IdeaPage:
+    try:
+        data = decode_cursor(cursor)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid pagination cursor") from exc
+    offset = 0
+    if data is not None:
+        if data.get("sort") != sort or not isinstance(data.get("offset"), int) or data["offset"] < 0:
+            raise HTTPException(status_code=422, detail="Invalid pagination cursor")
+        offset = data["offset"]
+    selected = rows[offset : offset + limit]
+    next_cursor = None
+    if offset + limit < len(rows):
+        next_cursor = encode_cursor({"offset": offset + limit, "sort": sort})
+    return IdeaPage(items=selected, next_cursor=next_cursor)
+
+
 @router.get("", response_model=IdeaPage)
 @router.get("/feed", response_model=IdeaPage)
 def get_idea_feed(
