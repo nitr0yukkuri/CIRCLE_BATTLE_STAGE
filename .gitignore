@@ -18,6 +18,8 @@
 supabase/.temp/
 node_modules/
 .next/
+.open-next/
+*.tsbuildinfo
 __pycache__/
 .pytest_cache/
 .venv/
