@@ -7,18 +7,35 @@ import { ApiError, request } from "./client";
 type ImageUploadTicket = { storage_path: string; token: string; max_bytes: number };
 type SignedImageUrl = { signed_url: string; expires_in: number };
 
+function requestMyIdeas(cursor: string | null = null, limit = 20) {
+  return request<Page<Idea>>(`/api/ideas/mine/list?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+}
+
 export const ideasApi = {
   feed: (sort: "recommended" | "new" = "recommended") => request<Page<Idea>>(`/api/ideas/feed?sort=${sort}`),
   tagFeed: (cursor: string | null) => request<Page<Idea>>(`/api/ideas/feed?sort=recommended&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`),
   searchIdeas: (query: string, cursor?: string | null) =>
     request<Page<Idea>>(`/api/ideas/search?q=${encodeURIComponent(query)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`),
   idea: (id: string) => request<Idea>(`/api/ideas/${encodeURIComponent(id)}`),
-  myIdeas: () => request<Page<Idea>>("/api/ideas/mine/list"),
+  myIdeas: () => requestMyIdeas(),
+  myDrafts: async () => {
+    const ideas: Idea[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = await requestMyIdeas(cursor, 100);
+      ideas.push(...page.items);
+      cursor = page.next_cursor;
+    } while (cursor);
+    return ideas.filter(idea => idea.status === "draft");
+  },
   bookmarks: () => request<Page<Idea>>("/api/me/bookmarks"),
   createIdea: (input: { title: string; description: string; tags: string[]; status: "draft" | "recruiting"; max_members: number }) =>
     request<Idea>("/api/ideas", "POST", input),
   updateIdeaDraft: (id: string, input: { title: string; description: string; tags: string[] }) =>
     request<Idea>(`/api/ideas/${id}`, "PATCH", input),
+  updateIdea: (id: string, input: { title: string; description: string; tags: string[] }) =>
+    request<Idea>(`/api/ideas/${id}`, "PATCH", input),
+  deleteIdea: (id: string) => request<void>(`/api/ideas/${id}`, "DELETE"),
   publishIdea: (ideaId: string) => request<Idea>(`/api/ideas/${ideaId}`, "PATCH", { status: "recruiting" }),
   createImageUploadTicket: (ideaId: string, contentType: string) =>
     request<ImageUploadTicket>(`/api/ideas/${ideaId}/images/upload-url`, "POST", { content_type: contentType }),

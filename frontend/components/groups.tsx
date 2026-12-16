@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { relativeTime } from "./core";
 
-export function GroupRow({ team, onOpen }: { team: Team; onOpen: () => void }) {
+export function GroupRow({ team, onOpen, hasUnread = false }: { team: Team; onOpen: () => void; hasUnread?: boolean }) {
   const latestMessage = useQuery({
     queryKey: ["teams", team.id, "messages", "preview"],
     queryFn: () => sparkApi.teamMessages(team.id, 1),
@@ -15,8 +15,9 @@ export function GroupRow({ team, onOpen }: { team: Team; onOpen: () => void }) {
   return <button className="group-row" onClick={onOpen}>
     <span className="team-mark">{team.idea_title.slice(0, 1)}</span>
     <span className="group-row-copy"><b>{team.idea_title}</b>
-      <small>{latestMessage && !latestMessage.deleted ? `${latestMessage.sender_name}：${latestMessage.body}` : `チームメンバー ${team.member_count}/${team.max_members}人`}</small>
+      {latestMessage && !latestMessage.deleted && <small>{latestMessage.sender_name}：{latestMessage.body}</small>}
     </span>
     {latestMessage && <time dateTime={latestMessage.created_at}>{relativeTime(latestMessage.created_at)}</time>}
+    {hasUnread && <span className="group-row-unread-dot" role="img" aria-label="未読のチャットがあります"/>}
   </button>;
 }

@@ -10,6 +10,12 @@
 .message-composer { height: 82px; position: absolute; z-index: 5; bottom: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid #e7e8ea; background: white; }
 .attach-button { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; border: 0; border-radius: 50%; background: #f3f4f5; }
 .summary-screen { padding-top: 6px; }
+.screen-scroll.scroll-team-idea { top: 107px; bottom: 0; padding-top: 8px; }
+.team-idea-detail { display: grid; gap: 20px; padding: 12px 2px 24px; }
+.team-idea-detail > h1 { margin: 0; font-size: 21px; line-height: 1.45; font-weight: 700; }
+.team-idea-description h2, .team-idea-tags h2 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
+.team-idea-description p, .team-idea-tags > p { margin: 0; color: #4f535a; font-size: 15px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.team-idea-detail .tag-row { margin-top: 0; }
 .summary-heading { display: flex; align-items: center; gap: 11px; padding: 15px 1px 17px; }
 .summary-spark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: #eff1f9; color: #5969a7; }
 .summary-heading h2 { margin: 0 0 4px; font-size: 17px; }

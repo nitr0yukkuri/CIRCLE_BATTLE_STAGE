@@ -6,12 +6,12 @@
 .notification-copy small { color: #9a9da3; font-size: 11px; }
 .unread-dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #62ba8d; }
 .invite-card { padding: 12px 10px; border: 1px solid #e8e9eb; border-radius: 14px; margin: 6px 0 2px; background: white; box-shadow: 0 3px 12px #00000008; }
-.invite-main { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.invite-main { display: flex; align-items: center; gap: 9px; cursor: default; }
 .invite-main > span:last-child { min-width: 0; display: grid; gap: 3px; }
 .invite-main b { font-size: 14px; }
 .invite-main small { font-size: 12px; color: #777b83; }
 .invite-main em { color: #4c5056; font-size: 13px; font-style: normal; }
-.invite-actions { display: flex; gap: 8px; margin: 12px 0 0 45px; }
+.invite-actions { display: flex; gap: 8px; margin: 12px 0 0 40px; }
 .accept-button, .decline-button { min-width: 80px; min-height: 30px; border-radius: 99px; font-size: 13px; font-weight: 600; }
 .accept-button { border: 0; background: #171719; color: white; }
 .decline-button { border: 1px solid #dedfe2; background: white; color: #64676e; }
