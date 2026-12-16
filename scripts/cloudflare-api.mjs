@@ -2,6 +2,7 @@ import { cp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderWorkerConfig } from "./cloudflare-api-config.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = join(root, "backend");
@@ -35,32 +36,9 @@ await cp(join(source, "worker.py"), join(stagedSource, "worker.py"));
 await cp(join(source, "cloudflare", "pyproject.toml"), join(project, "pyproject.toml"));
 await cp(join(source, "cloudflare", "uv.lock"), join(project, "uv.lock"));
 
-let template = await readFile(join(source, "wrangler.jsonc"), "utf8");
-const supabaseUrl = process.env.SPARK_SUPABASE_URL?.trim();
-if (supabaseUrl) {
-  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(supabaseUrl)) {
-    throw new Error("SPARK_SUPABASE_URL must be a Supabase project HTTPS URL.");
-  }
-  template = template.replace('"vars": {', `"vars": {\n    "SUPABASE_URL": "${supabaseUrl}",`);
-}
-const workerName = process.env.SPARK_WORKER_NAME?.trim();
-if (workerName) {
-  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(workerName)) {
-    throw new Error("SPARK_WORKER_NAME must be a valid Worker name.");
-  }
-  template = template.replace('"name": "circle-battle-stage-api"', `"name": "${workerName}"`);
-}
-const bindingId = process.env.SPARK_HYPERDRIVE_ID?.trim();
-const isValidId = /^[0-9a-f]{32}$/i.test(bindingId ?? "") && !/^0+$/.test(bindingId);
-if (bindingId && !isValidId) {
-  console.error("SPARK_HYPERDRIVE_ID must be the ID of a Hyperdrive configuration.");
-  process.exit(2);
-}
-if (command === "deploy" && !isValidId) {
-  console.error("Set SPARK_HYPERDRIVE_ID to the cache-disabled production Hyperdrive configuration.");
-  process.exit(2);
-}
-await writeFile(join(project, "wrangler.jsonc"), template.replace("0".repeat(32), bindingId ?? "0".repeat(32)));
+const template = await readFile(join(source, "wrangler.jsonc"), "utf8");
+const config = renderWorkerConfig(template, process.env, { production: command === "deploy" });
+await writeFile(join(project, "wrangler.jsonc"), config);
 
 if (command === "prepare") {
   console.log(project);
