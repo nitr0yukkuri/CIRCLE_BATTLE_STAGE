@@ -24,6 +24,7 @@ class SupabaseJWKClient(PyJWKClient):
         return data
 
 _bearer = HTTPBearer(auto_error=False)
+_STUDENT_ACCESS_DENIED = "学校 Microsoft アカウントでの認証を確認できませんでした"
 
 
 class AuthenticatedUser(BaseModel):
@@ -77,42 +78,73 @@ def _decode_token(token: str, settings: Settings) -> dict[str, Any]:
     return claims
 
 
-def _user_from_claims(claims: dict[str, Any], settings: Settings) -> AuthenticatedUser:
-    email = claims.get("email")
-    subject = claims.get("sub")
-    domain = settings.allowed_email_domain.strip().lstrip("@").lower()
-    local_part, separator, email_domain = email.rpartition("@") if isinstance(email, str) else ("", "", "")
-    if (
-        claims.get("role") != "authenticated"
-        or not isinstance(email, str)
-        or not isinstance(subject, str)
-        or not separator
-        or not local_part
-        or "@" in local_part
-        or not domain
-        or email_domain.lower() != domain
-    ):
+def _as_uuid(value: Any) -> UUID | None:
+    if isinstance(value, str):
+        try:
+            return UUID(value)
+        except ValueError:
+            return None
+    return None
+
+
+def _user_from_claims(
+    claims: dict[str, Any], settings: Settings,
+) -> AuthenticatedUser | None:
+    user_id = _as_uuid(claims.get("sub"))
+    if user_id is None or claims.get("role") != "authenticated" or claims.get("is_anonymous") is True:
         raise _invalid_token()
-    try:
-        user_id = UUID(subject)
-    except ValueError as exc:
-        raise _invalid_token() from exc
+
+    email = claims.get("email")
+    if not isinstance(email, str):
+        return None
+    domain = settings.allowed_email_domain.strip().lstrip("@").lower()
+    local_part, separator, email_domain = email.rpartition("@")
+    if not separator or not local_part or "@" in local_part or not domain or email_domain.lower() != domain:
+        return None
+
+    # The trusted issuer must write this record after checking the Microsoft
+    # login and student eligibility. A linked identity alone cannot grant access.
+    app_metadata = claims.get("app_metadata")
+    student = app_metadata.get("verified_student") if isinstance(app_metadata, dict) else None
+    if not isinstance(student, dict) or settings.allowed_student_tenant_id is None:
+        return None
+
+    session_id = _as_uuid(claims.get("session_id"))
+    if (
+        session_id is None
+        or _as_uuid(student.get("session_id")) != session_id
+        or student.get("provider") != "azure"
+        or _as_uuid(student.get("tenant_id")) != settings.allowed_student_tenant_id
+        or student.get("email") != email
+    ):
+        return None
+
     return AuthenticatedUser(id=user_id, email=email, claims=claims)
 
 
-def get_optional_current_user(
+def _get_optional_session_claims(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     settings: Settings = Depends(get_settings),
-) -> AuthenticatedUser | None:
+) -> dict[str, Any] | None:
     if credentials is None:
         return None
-    claims = _decode_token(credentials.credentials, settings)
-    return _user_from_claims(claims, settings)
+    return _decode_token(credentials.credentials, settings)
+
+
+def get_optional_current_user(
+    claims: dict[str, Any] | None = Depends(_get_optional_session_claims),
+    settings: Settings = Depends(get_settings),
+) -> AuthenticatedUser | None:
+    return None if claims is None else _user_from_claims(claims, settings)
 
 
 def get_current_user(
-    user: AuthenticatedUser | None = Depends(get_optional_current_user),
+    claims: dict[str, Any] | None = Depends(_get_optional_session_claims),
+    settings: Settings = Depends(get_settings),
 ) -> AuthenticatedUser:
-    if user is None:
+    if claims is None:
         raise _invalid_token()
+    user = _user_from_claims(claims, settings)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_STUDENT_ACCESS_DENIED)
     return user

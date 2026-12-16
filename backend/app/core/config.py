@@ -3,6 +3,7 @@ from contextvars import ContextVar
 from contextlib import contextmanager
 from typing import Literal
 from urllib.parse import unquote, urlsplit, urlunsplit
+from uuid import UUID
 
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,6 +22,7 @@ class Settings(BaseSettings):
     supabase_jwks_url: str = ""
     jwt_audience: str = "authenticated"
     allowed_email_domain: str = "ecc.ac.jp"
+    allowed_student_tenant_id: UUID | None = None
     database_url: str = Field(
         default="",
         validation_alias=AliasChoices("DATABASE_URL", "POSTGRES_URL", "database_url"),
