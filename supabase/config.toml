@@ -343,7 +343,7 @@ enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_AZURE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_AZURE_SECRET)"
 redirect_uri = ""
-url = ""
+url = "env(SUPABASE_AUTH_EXTERNAL_AZURE_URL)"
 email_optional = false
 
 # Allow Solana wallet holders to sign in to your project via the Sign in with Solana (SIWS, EIP-4361) standard.
