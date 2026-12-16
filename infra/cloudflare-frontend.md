@@ -38,3 +38,36 @@ API の認証には実 Supabase Project と整合する issuer・audience・署�
 CLI で実行する場合は、公開値を設定してから `npm ci`、`npm --workspace frontend run build:cloudflare`、`npm --workspace frontend run publish:cloudflare` を順に実行します。
 
 確認済み: Workers フロントの表示、API `/health`、公開一覧 `/api/ideas`、CORS preflight。未確認: Microsoft OAuth、ECC user session の保持、認証付き投稿など。これらは Entra / Supabase provider と API secret 設定後に確認します。
+## GitHub Actions CI/CD
+
+`.github/workflows/cloudflare-frontend.yml` でフロントのCI/CDを行います。
+
+- Pull Request: Node.js `24.14.1` で依存を復元し、TypeScriptチェックとCloudflare Worker buildを実行します。
+- `main` へのpush: 同じチェックが成功した後、`waku-frontend` Workerへ自動deployします。
+- 手動実行: Actions画面から起動できます。production deployは `main` を対象にします。
+- Pull RequestではCloudflareへdeployしません。CloudflareのAPI tokenはproduction deploy stepだけに渡します。
+
+### GitHub repository variables
+
+Settings → Secrets and variables → Actions → Variables に公開値を登録します。
+
+| Variable | 値 |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | `https://spark-api-yrlq.kakeru-181115.workers.dev` |
+| `NEXT_PUBLIC_SUPABASE_URL` | 対象のSupabase Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 同プロジェクトの `sb_publishable_...` またはlegacy anon key |
+
+`sb_publishable_...` はブラウザーで使う公開キーです。Supabase service role key、JWT signing secret、Entra Client Secret はここに入れません。
+
+### GitHub Actions secrets
+
+同じ画面の Secrets に登録します。
+
+| Secret | 値 |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | 対象Accountに絞り、Workers Scripts Editなど必要最小限の権限を付けたtoken |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID |
+
+Cloudflare API tokenはコード、issue、chat、workflow logに書かず、GitHub Actions secretだけで渡します。漏えいが疑われるtokenは失効させてから新しいtokenを登録します。
+
+このworkflowはフロントWorkerをdeployします。API Workerの `backend/wrangler.jsonc` にはHyperdrive IDのplaceholderがあるため、実際のbinding IDと本番のAPI runtime secretsを設定し、APIのdeploy手順を別途確認してから自動化します。
