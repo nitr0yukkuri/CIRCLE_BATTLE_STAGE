@@ -46,10 +46,23 @@ def _invalid_token() -> HTTPException:
 
 
 def _decode_token(token: str, settings: Settings) -> dict[str, Any]:
-    if settings.supabase_jwt_secret:
+    try:
+        algorithm = jwt.get_unverified_header(token).get("alg")
+    except jwt.InvalidTokenError as exc:
+        raise _invalid_token() from exc
+
+    if not isinstance(algorithm, str):
+        raise _invalid_token()
+
+    # Supabase's legacy JWT secret signs HS256 tokens. Newer projects use
+    # asymmetric keys (RS256/ES256), which must be verified against JWKS even
+    # when the integration also provides the legacy secret.
+    if algorithm == "HS256":
+        if not settings.supabase_jwt_secret:
+            raise _invalid_token()
         key: Any = settings.supabase_jwt_secret
         algorithms = ["HS256"]
-    else:
+    elif algorithm in {"ES256", "RS256", "EdDSA"}:
         if not settings.supabase_url:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -60,7 +73,9 @@ def _decode_token(token: str, settings: Settings) -> dict[str, Any]:
         except Exception as exc:
             raise _invalid_token() from exc
         key = signing_key.key
-        algorithms = ["ES256", "RS256", "EdDSA"]
+        algorithms = [algorithm]
+    else:
+        raise _invalid_token()
 
     try:
         claims = jwt.decode(
