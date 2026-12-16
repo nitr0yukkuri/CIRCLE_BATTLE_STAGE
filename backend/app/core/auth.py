@@ -51,6 +51,9 @@ def _decode_token(token: str, settings: Settings) -> dict[str, Any]:
     except jwt.InvalidTokenError as exc:
         raise _invalid_token() from exc
 
+    if not isinstance(algorithm, str):
+        raise _invalid_token()
+
     # Supabase's legacy JWT secret signs HS256 tokens. Newer projects use
     # asymmetric keys (RS256/ES256), which must be verified against JWKS even
     # when the integration also provides the legacy secret.
