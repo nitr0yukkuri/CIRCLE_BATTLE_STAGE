@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    app_name: str = "Spark API"
+    app_name: str = "Waku API"
     app_env: Literal["development", "test", "production"] = "development"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
