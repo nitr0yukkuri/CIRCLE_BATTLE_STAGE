@@ -1,4 +1,4 @@
-# Spark / CIRCLE_BATTLE_STAGE
+# Waku
 
 ECCのメールアドレス（@ecc.ac.jp）で認証した利用者が、アイデアを投稿し、提案をやり取りし、チームを作るアプリです。教職員・ゲストを区別せず、@ecc.ac.jp で終わるアドレスを許可します。判定はログインコールバック、API、Supabase の RLS に適用します。
 
@@ -21,7 +21,7 @@ ECCのメールアドレス（@ecc.ac.jp）で認証した利用者が、アイ�
 
 API のヘルスチェックは http://localhost:8000/health、開発用 OpenAPI は http://localhost:8000/docs です。停止する場合は npm run api:down と npm run supabase:stop を実行します。
 
-npm run env:local は、ローカル Supabase から取得した JWT secret、DB URL、公開キー、service role key を Git 管理外のファイルに保存します。service role key は API 用の .env にだけ置き、NEXT_PUBLIC_* 変数には設定しないでください。ローカルで Microsoft ログインを使うには、ルートの `.env` に `SUPABASE_AUTH_EXTERNAL_AZURE_CLIENT_ID` と `SUPABASE_AUTH_EXTERNAL_AZURE_SECRET` を設定し、Microsoft Entra のアプリ登録に `http://localhost:54321/auth/v1/callback` をリダイレクト URI として登録します。設定後は `npm run supabase:stop` と `npm run supabase:start` で Auth を再起動します。秘密値は Git に追加しないでください。
+npm run env:local は、ローカル Supabase から取得した JWT secret、DB URL、公開キー、service role key を Git 管理外のファイルに保存します。service role key は API 用の .env にだけ置き、NEXT_PUBLIC_* 変数には設定しないでください。ローカルで Microsoft ログインを使うには、ルートの `.env` に `SUPABASE_AUTH_EXTERNAL_AZURE_CLIENT_ID` と `SUPABASE_AUTH_EXTERNAL_AZURE_SECRET` を設定します。ECC の単一テナントに限定する場合は任意の `SUPABASE_AUTH_EXTERNAL_AZURE_URL=https://login.microsoftonline.com/<tenant-id>` も設定します。空欄の場合 Supabase Auth は既定の `common` endpoint を使うため、Entra アプリ登録の Supported account types も確認してください。Entra アプリ登録の Web Redirect URI は Supabase Auth の `http://localhost:54321/auth/v1/callback` です。アプリへ戻る `http://localhost:3000/auth/callback` は Supabase Auth のローカル許可先で、Entra callback とは別です。設定後は `npm run supabase:stop` と `npm run supabase:start` で Auth を再起動します。秘密値は Git に追加しないでください。
 
 ローカルで認証済み画面とAPIを試す場合は、ログイン画面の「ローカルテストログイン」を使えます。ローカルSupabaseに `@ecc.ac.jp` のテストユーザーを作成します。メール確認を無効にしたローカル環境でのみ表示され、実在のMicrosoftアカウントや学校の認証設定は使いません。
 

@@ -1,13 +1,13 @@
 {
-  "name": "circle-battle-stage-api",
-  "main": "src/worker.py",
+  "name": "spark-api-yrlq",
+  "main": "worker.py",
   "compatibility_date": "2026-12-15",
   "compatibility_flags": ["python_workers"],
   "keep_vars": true,
   "workers_dev": true,
   "vars": {
     "APP_ENV": "production",
-    "CORS_ORIGINS": "https://circle-battle-stage.vercel.app",
+    "CORS_ORIGINS": "https://circle-battle-stage.vercel.app,https://waku-frontend.kakeru-181115.workers.dev",
     "ALLOWED_EMAIL_DOMAIN": "ecc.ac.jp",
     "AI_PROVIDER_ORDER": "gemini"
   },
