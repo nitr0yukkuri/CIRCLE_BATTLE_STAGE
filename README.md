@@ -1,4 +1,4 @@
-# Spark / CIRCLE_BATTLE_STAGE
+# Waku
 
 ECCのメールアドレス（@ecc.ac.jp）で認証した利用者が、アイデアを投稿し、提案をやり取りし、チームを作るアプリです。教職員・ゲストを区別せず、@ecc.ac.jp で終わるアドレスを許可します。判定はログインコールバック、API、Supabase の RLS に適用します。
 
