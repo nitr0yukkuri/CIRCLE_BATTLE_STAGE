@@ -1,7 +1,7 @@
 
 
 * { box-sizing: border-box; }
-:root { --ink: #171719; --muted: #70747c; --border: #e1e3e6; --canvas: #f2f3f5; --surface: #fff; --soft: #f7f8f9; --green: #2e8b65; --green-bg: #e9f6ee; }
+:root { --ink: #171719; --muted: #70747c; --muted-icon: #777c84; --border: #e1e3e6; --canvas: #f2f3f5; --surface: #fff; --soft: #f7f8f9; --green: #2e8b65; --green-bg: #e9f6ee; }
 html, body { margin: 0; min-height: 100%; background: var(--canvas); color: var(--ink); font-family: "IBM Plex Sans JP", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif; }
 button, input, textarea { font: inherit; }
 button { color: inherit; cursor: pointer; }
@@ -65,7 +65,7 @@ button.detail-author-identity { padding: 0; border: 0; background: transparent; 
 .tag-row { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
 .tag { min-height: 26px; display: inline-flex; align-items: center; padding: 0 11px; border: 1px solid #e1e1e2; border-radius: 99px; font-size: 12px; background: #fff; }
 .idea-actions { min-height: 35px; display: flex; align-items: center; gap: 16px; margin-top: 5px; }
-.metric-button, .detail-stats button, .detail-stats span { display: inline-flex; gap: 5px; align-items: center; border: 0; padding: 3px 0; background: transparent; color: #7c8086; font-size: 14px; }
+.metric-button, .detail-stats button, .detail-stats span { display: inline-flex; gap: 5px; align-items: center; border: 0; padding: 3px 0; background: transparent; color: #7c8086; font-size: 15px; }
 .metric-button.liked, .detail-stats .liked { color: #d94f66; }
 .metric-button.liked svg, .detail-stats .liked svg { fill: currentColor; stroke: currentColor; }
 .metric-button.saved, .detail-stats .saved { color: #4556a4; }

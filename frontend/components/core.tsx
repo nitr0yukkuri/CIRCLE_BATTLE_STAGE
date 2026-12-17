@@ -3,13 +3,13 @@
 import { ApiError,sparkApi } from "@/lib/api";
 import type { Idea } from "@/lib/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft,Bell,Bookmark,Check,ChevronDown,ChevronRight,Heart,Home,Megaphone,MessageCircle,Plus,RefreshCw,Reply,Search,Send,Sparkles,Upload,UserRound,UserRoundPlus,UsersRound,X } from "lucide-react";
-import { useEffect,useId,useState } from "react";
+import { ArrowLeft,Bell,Bookmark,Check,ChevronDown,ChevronRight,Heart,Home,Image as ImageIcon,Megaphone,MessageCircle,Pencil,Plus,RefreshCw,Reply,Search,Send,Sparkles,Trash2,Upload,UserRound,UserRoundPlus,UsersRound,X } from "lucide-react";
+import { useEffect,useId,useLayoutEffect,useRef,useState } from "react";
 
 export const anonymousAvatarPalette = ["#4F46E5", "#0F766E", "#BE185D", "#B45309", "#7C3AED", "#047857", "#0369A1", "#A21CAF"];
 const iconComponents = {
   home: Home, search: Search, plus: Plus, group: UsersRound, bell: Bell, reply: Reply, addUser: UserRoundPlus, back: ArrowLeft,
-  send: Send, chat: MessageCircle, bookmark: Bookmark, heart: Heart, upload: Upload, spark: Sparkles, close: X, check: Check,
+  send: Send, chat: MessageCircle, bookmark: Bookmark, heart: Heart, photo: ImageIcon, upload: Upload, spark: Sparkles, close: X, check: Check, edit: Pencil, trash: Trash2,
   chevronDown: ChevronDown, chevronRight: ChevronRight, refresh: RefreshCw, megaphone: Megaphone,
 } as const;
 type IconName = keyof typeof iconComponents;
@@ -23,6 +23,17 @@ export function randomAvatarColor() {
   return anonymousAvatarPalette[Math.floor(Math.random() * anonymousAvatarPalette.length)];
 }
 
+export function ideaAvatarColor(ideaId: string) {
+  return anonymousAvatarPalette[paletteIndex(ideaId)];
+}
+
+export const defaultApplicationMessage = "一緒に作りたいです。参加を希望します。";
+
+export function applicationComment(message?: string | null) {
+  const comment = message?.trim() ?? "";
+  return comment === defaultApplicationMessage ? "" : comment;
+}
+
 export function displaySkill(skill?: string) {
   if (skill === "フロントエンド") return "フロント";
   if (skill === "バックエンド") return "バック";
@@ -34,12 +45,81 @@ export function Icon({ name, size = 22, filled = false, strokeWidth = 1.8 }: { n
   return <LucideIcon size={size} strokeWidth={strokeWidth} fill={filled ? "currentColor" : "none"} aria-hidden="true" />;
 }
 
+export function replayActionAnimation(button: HTMLButtonElement) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const icon = button.querySelector<HTMLElement>(".action-icon");
+  if (!icon) return;
+  icon.classList.remove("is-pop");
+  void icon.offsetWidth;
+  icon.classList.add("is-pop");
+}
+
 export function Header({ title = "waku", onBack, onProfile, right }: { title?: string; onBack?: () => void; onProfile?: () => void; right?: React.ReactNode }) {
   return <header className="topbar">{onBack && <button className="icon-button back-button" aria-label="戻る" onClick={onBack}><Icon name="back" /></button>}<div className="brand-title">{title}</div><div className="topbar-actions">{right}{onProfile && <button className="profile-button" aria-label="アカウント" onClick={onProfile}>匿</button>}</div></header>;
 }
 
 export function Tabs({ items, selected, onSelect, className = "" }: { items: string[]; selected: string; onSelect: (value: string) => void; className?: string }) {
-  return <div className={`tabs ${className}`.trim()} role="tablist">{items.map(item => <button key={item} role="tab" aria-selected={selected === item} className={`tab ${selected === item ? "is-selected" : ""}`} onClick={() => onSelect(item)}>{item}</button>)}</div>;
+  const indicatorKind = className.split(/\s+/).find(value => value === "home-tabs" || value === "team-tabs");
+  const hasMovingIndicator = Boolean(indicatorKind);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    if (!hasMovingIndicator) return;
+    const tabs = tabsRef.current;
+    const indicator = indicatorRef.current;
+    const activeTab = tabs?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+    if (!tabs || !indicator || !activeTab) return;
+
+    const updateIndicator = () => {
+      const tabsRect = tabs.getBoundingClientRect();
+      const tabRect = activeTab.getBoundingClientRect();
+      const tabsStyle = window.getComputedStyle(tabs);
+      const borderLeft = Number.parseFloat(tabsStyle.borderLeftWidth) || 0;
+      const borderTop = Number.parseFloat(tabsStyle.borderTopWidth) || 0;
+      if (indicatorKind === "team-tabs") {
+        indicator.style.width = `${Math.max(0, tabRect.width - 4)}px`;
+        indicator.style.height = "2px";
+        indicator.style.transform = `translate3d(${tabRect.left - tabsRect.left - borderLeft + 2}px, ${tabRect.bottom - tabsRect.top - borderTop - 1}px, 0)`;
+      } else {
+        indicator.style.width = `${tabRect.width}px`;
+        indicator.style.height = `${tabRect.height}px`;
+        indicator.style.transform = `translate3d(${tabRect.left - tabsRect.left - borderLeft}px, ${tabRect.top - tabsRect.top - borderTop}px, 0)`;
+      }
+    };
+
+    updateIndicator();
+    const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateIndicator);
+    resizeObserver?.observe(tabs);
+    resizeObserver?.observe(activeTab);
+    window.addEventListener("resize", updateIndicator);
+    let readyFrame = 0;
+    if (!indicator.classList.contains("is-ready")) {
+      readyFrame = window.requestAnimationFrame(() => {
+        indicator.classList.add("is-ready");
+        tabs.classList.add("has-moving-indicator");
+      });
+    }
+
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", updateIndicator);
+      if (readyFrame) window.cancelAnimationFrame(readyFrame);
+    };
+  }, [hasMovingIndicator, indicatorKind, selected]);
+
+  function selectTab(item: string) {
+    if (hasMovingIndicator) {
+      indicatorRef.current?.classList.add("is-ready");
+      tabsRef.current?.classList.add("has-moving-indicator");
+    }
+    onSelect(item);
+  }
+
+  return <div ref={tabsRef} className={`tabs ${className}`.trim()} role="tablist">
+    {hasMovingIndicator && <span ref={indicatorRef} className={`tabs-moving-indicator ${indicatorKind === "team-tabs" ? "team-tab-indicator" : "home-tab-indicator"}`} aria-hidden="true"/>}
+    {items.map(item => <button key={item} role="tab" aria-selected={selected === item} className={`tab ${selected === item ? "is-selected" : ""}`} onClick={() => selectTab(item)}>{item}</button>)}
+  </div>;
 }
 
 export function Avatar({ color, label, size = "medium" }: { color?: string; label?: string; size?: "small" | "medium" | "large" }) {
@@ -57,7 +137,7 @@ export function RandomAnonymousAvatar({ size = "medium" }: { size?: "small" | "m
 
 export function IdeaImageGallery({ idea }: { idea: Idea }) {
   const imageUrls = useQuery({
-    queryKey: ["ideas", idea.id, "signed-images"],
+    queryKey: ["ideas", idea.id, "signed-images", idea.image_positions],
     queryFn: async () => {
       const urls = await Promise.all(idea.image_positions.map((position) => sparkApi.ideaImageUrl(idea.id, position).catch(() => null)));
       return urls.filter((image): image is NonNullable<typeof image> => Boolean(image));
@@ -86,23 +166,26 @@ export function LoadingState({ children }: { children: React.ReactNode }) {
   return <p className="loading-state">{children}</p>;
 }
 
-export function FeedCard({ idea, onOpen, onDirectReply, onLike, onSave, currentUserId, ownSkill }: {
-  idea: Idea; onOpen: () => void; onDirectReply: () => void; onLike: () => void; onSave: () => void;
+export function FeedCard({ idea, onOpen, onDirectReply, onLike, onSave, onEdit, onDelete, currentUserId, ownSkill }: {
+  idea: Idea; onOpen: () => void; onDirectReply: () => void; onLike: () => void; onSave: () => void; onEdit?: () => void; onDelete?: () => void;
   currentUserId?: string; ownSkill?: string;
 }) {
   const own = Boolean(currentUserId && currentUserId === idea.author_public_id);
   const skill = own ? ownSkill : idea.author_skills?.[0];
   const statusLabel = idea.status === "recruiting" ? "募集中" : idea.status === "draft" ? "下書き" : idea.status === "archived" ? "アーカイブ" : "募集終了";
   return <article className="idea-card" tabIndex={0} aria-label={`${idea.title} の詳細を開く`} onClick={onOpen} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onOpen(); } }}>
-    <div className="idea-meta"><RandomAnonymousAvatar size="small"/><span className="anonymous-name author-identity"><span>{own ? "自分" : "匿名ユーザー"}</span>{skill && <span className="author-role">{displaySkill(skill)}</span>}</span><span className="idea-time">{relativeTime(idea.created_at)}</span><span className={`status-badge ${idea.status !== "recruiting" ? "status-closed" : ""}`}>{statusLabel}</span></div>
+    <div className="idea-meta"><Avatar color={ideaAvatarColor(idea.id)} size="small"/><span className="anonymous-name author-identity"><span>{own ? "自分" : "匿名ユーザー"}</span>{skill && <span className="author-role">{displaySkill(skill)}</span>}</span><span className="idea-time">{relativeTime(idea.created_at)}</span><span className={`status-badge ${idea.status !== "recruiting" ? "status-closed" : ""}`}>{statusLabel}</span></div>
     <button className="card-title-button" onClick={event => { event.stopPropagation(); onOpen(); }}><h2>{idea.title}</h2></button>
     <p className="idea-description">{idea.description}</p>
     <IdeaImageGallery idea={idea}/>
     <TagList tags={idea.tags}/>
     <div className="idea-actions">
-      <button className="metric-button" onClick={event => { event.stopPropagation(); onDirectReply(); }} aria-label="アイデアに返信"><Icon name="chat" size={15}/>{idea.proposals}</button>
-      <button className={`metric-button ${idea.is_liked ? "liked" : ""}`} onClick={event => { event.stopPropagation(); onLike(); }} aria-label="いいね" aria-pressed={idea.is_liked}><Icon name="heart" size={17} filled={idea.is_liked}/>{idea.likes}</button>
-      <button className={`metric-button ${idea.is_bookmarked ? "saved" : ""}`} onClick={event => { event.stopPropagation(); onSave(); }} aria-label="保存" aria-pressed={idea.is_bookmarked}><Icon name="bookmark" size={16} filled={idea.is_bookmarked}/>{idea.is_bookmarked ? "保存済み" : "保存"}</button>
+      <button className="metric-button" onClick={event => { event.stopPropagation(); onDirectReply(); }} aria-label="アイデアに返信"><Icon name="chat" size={16}/>{idea.proposals}</button>
+      <button className={`metric-button ${idea.is_liked ? "liked" : ""}`} onClick={event => { event.stopPropagation(); if (!idea.is_liked) replayActionAnimation(event.currentTarget); onLike(); }} aria-label="いいね" aria-pressed={idea.is_liked}><span className="action-icon action-icon-like" onAnimationEnd={event => event.currentTarget.classList.remove("is-pop")}><Icon name="heart" size={18} filled={idea.is_liked}/></span>{idea.likes}</button>
+      {own ? <>
+        <button className="metric-button owner-post-action" onClick={event => { event.stopPropagation(); onEdit?.(); }} aria-label="投稿を編集"><Icon name="edit" size={16}/>編集</button>
+        <button className="metric-button owner-post-action delete-post-action" onClick={event => { event.stopPropagation(); onDelete?.(); }} aria-label="投稿を削除"><Icon name="trash" size={16}/>削除</button>
+      </> : <button className={`metric-button ${idea.is_bookmarked ? "saved" : ""}`} onClick={event => { event.stopPropagation(); if (!idea.is_bookmarked) replayActionAnimation(event.currentTarget); onSave(); }} aria-label="保存" aria-pressed={idea.is_bookmarked}><span className="action-icon action-icon-save" onAnimationEnd={event => event.currentTarget.classList.remove("is-pop")}><Icon name="bookmark" size={17} filled={idea.is_bookmarked}/></span>{idea.is_bookmarked ? "保存済み" : "保存"}</button>}
     </div>
   </article>;
 }

@@ -20,6 +20,36 @@ export function useProposalMutations({ selectedIdeaId, setReply, setReplyingTo, 
     },
     onError: error => notify(errorMessage(error)),
   });
-  const adoptMutation = useMutation({ mutationFn: (proposalId: string) => proposalsApi.adoptProposal(proposalId), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["ideas", selectedIdeaId, "proposals"] }), onError: error => notify(errorMessage(error)) });
-  return { proposalMutation, adoptMutation };
+  const adoptMutation = useMutation({
+    mutationFn: (proposalId: string) => proposalsApi.adoptProposal(proposalId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["ideas", selectedIdeaId, "proposals"] }),
+    onError: error => notify(errorMessage(error)),
+  });
+  const sendProposalInvitationMutation = useMutation({
+    mutationFn: ({ ideaId, targetId, message }: { ideaId: string; targetId: string; message: string }) =>
+      proposalsApi.inviteProposalTarget(ideaId, targetId, message),
+    onSuccess: async (_result, { ideaId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["ideas", ideaId, "proposal-invitations"] }),
+        queryClient.invalidateQueries({ queryKey: ["invitations"] }),
+        queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+      ]);
+      notify("招待を送りました");
+    },
+    onError: error => notify(errorMessage(error)),
+  });
+  const cancelProposalInvitationMutation = useMutation({
+    mutationFn: ({ ideaId, targetId }: { ideaId: string; targetId: string }) =>
+      proposalsApi.cancelProposalInvitation(ideaId, targetId),
+    onSuccess: async (_result, { ideaId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["ideas", ideaId, "proposal-invitations"] }),
+        queryClient.invalidateQueries({ queryKey: ["invitations"] }),
+        queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+      ]);
+      notify("招待を取り消しました");
+    },
+    onError: error => notify(errorMessage(error)),
+  });
+  return { proposalMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation };
 }

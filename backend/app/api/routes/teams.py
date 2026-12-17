@@ -43,6 +43,15 @@ class InvitationCreate(BaseModel):
     message: str = Field(default="", max_length=1000)
 
 
+class ProposalInvitationCreate(BaseModel):
+    message: str = Field(default="", max_length=1000)
+
+
+class ProposalInvitationStatus(BaseModel):
+    target_id: str
+    message: str
+
+
 class InvitationResponse(BaseModel):
     id: str
     team_id: str
@@ -376,6 +385,194 @@ def create_invitation(
     idea = connection.execute("select title from public.ideas where id=%s", (team["idea_id"],)).fetchone()
     enqueue_notification(connection,user_id=str(target["user_id"]),kind="invitation",title="チームへの招待が届きました",body=f"{inviter['anonymous_name']}さんから「{idea['title']}」に招待されました。",reference_type="invitation",reference_id=invite["id"])
     return {**invite,"team_id":str(team_id),"idea_title":idea["title"],"inviter_name":inviter["anonymous_name"]}
+
+
+
+def _proposal_invitation_target(connection: Connection, idea_id: UUID, target_id: UUID) -> dict:
+    target = connection.execute(
+        """
+        select target.author_id
+        from (
+            select p.id, p.idea_id, p.author_id from public.proposals p
+            union all
+            select r.id, p.idea_id, r.author_id
+            from public.proposal_replies r
+            join public.proposals p on p.id = r.proposal_id
+        ) target
+        where target.idea_id=%s and target.id=%s
+        """,
+        (idea_id, target_id),
+    ).fetchone()
+    if target is None:
+        raise HTTPException(status_code=404, detail="Proposal not found")
+    return target
+
+
+@router.get("/ideas/{idea_id}/proposal-invitations", response_model=list[ProposalInvitationStatus])
+def proposal_invitations(
+    idea_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
+) -> list[dict]:
+    idea = connection.execute(
+        "select author_id from public.ideas where id=%s and deleted_at is null",
+        (idea_id,),
+    ).fetchone()
+    if idea is None:
+        raise HTTPException(status_code=404, detail="Idea not found")
+    if idea["author_id"] != user.id:
+        raise HTTPException(status_code=403, detail="Only the idea owner can view proposal invitations")
+    return connection.execute(
+        """
+        select target.id::text as target_id, invitation.message
+        from (
+            select p.id, p.idea_id, p.author_id from public.proposals p
+            union all
+            select r.id, p.idea_id, r.author_id
+            from public.proposal_replies r
+            join public.proposals p on p.id = r.proposal_id
+        ) target
+        join public.teams team on team.idea_id=target.idea_id
+        join public.invitations invitation
+          on invitation.team_id=team.id
+         and invitation.invitee_id=target.author_id
+         and invitation.inviter_id=%s
+         and invitation.status='pending'
+        where target.idea_id=%s
+        """,
+        (user.id, idea_id),
+    ).fetchall()
+
+
+@router.post(
+    "/ideas/{idea_id}/proposal-targets/{target_id}/invitation",
+    response_model=InvitationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def invite_proposal_target(
+    idea_id: UUID,
+    target_id: UUID,
+    body: ProposalInvitationCreate,
+    user: AuthenticatedUser = Depends(get_current_user),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
+) -> dict:
+    target = _proposal_invitation_target(connection, idea_id, target_id)
+    idea = _lock_idea(connection, idea_id)
+    if idea["deleted_at"] is not None:
+        raise HTTPException(status_code=404, detail="Idea not found")
+    if idea["author_id"] != user.id:
+        raise HTTPException(status_code=403, detail="Only the idea owner can invite proposal authors")
+    if idea["status"] != "recruiting" or idea["visibility"] != "public":
+        raise HTTPException(status_code=409, detail="This idea is not accepting invitations")
+    invitee_id = target["author_id"]
+    if invitee_id == user.id:
+        raise HTTPException(status_code=409, detail="You cannot invite yourself")
+    blocked = connection.execute(
+        "select exists(select 1 from public.blocks where (blocker_id=%s and blocked_id=%s) or (blocker_id=%s and blocked_id=%s)) as yes",
+        (user.id, invitee_id, invitee_id, user.id),
+    ).fetchone()["yes"]
+    if blocked:
+        raise HTTPException(status_code=404, detail="Proposal not found")
+
+    team = connection.execute(
+        "select id,leader_id,status from public.teams where idea_id=%s for update",
+        (idea_id,),
+    ).fetchone()
+    if team is None:
+        team = connection.execute(
+            "insert into public.teams(idea_id,leader_id) values (%s,%s) returning id,leader_id,status",
+            (idea_id, user.id),
+        ).fetchone()
+    if team["leader_id"] != user.id:
+        raise HTTPException(status_code=403, detail="Only the team leader can invite members")
+    if team["status"] != "active":
+        raise HTTPException(status_code=409, detail="This team is read-only")
+
+    leader_membership = connection.execute(
+        "update public.team_members set left_at=null,joined_at=case when left_at is not null then now() else joined_at end,role='leader' where team_id=%s and user_id=%s",
+        (team["id"], user.id),
+    )
+    if leader_membership.rowcount == 0:
+        connection.execute(
+            "insert into public.team_members(team_id,user_id,role) values (%s,%s,'leader')",
+            (team["id"], user.id),
+        )
+    member_count = connection.execute(
+        "select count(*)::int as n from public.team_members where team_id=%s and left_at is null",
+        (team["id"],),
+    ).fetchone()["n"]
+    pending_count = connection.execute(
+        "select count(*)::int as n from public.invitations where team_id=%s and status='pending'",
+        (team["id"],),
+    ).fetchone()["n"]
+    if member_count + pending_count >= idea["max_members"]:
+        raise HTTPException(status_code=409, detail="Team is full")
+    already_member = connection.execute(
+        "select exists(select 1 from public.team_members where team_id=%s and user_id=%s and left_at is null) as yes",
+        (team["id"], invitee_id),
+    ).fetchone()["yes"]
+    if already_member:
+        raise HTTPException(status_code=409, detail="User is already a team member")
+    pending = connection.execute(
+        "select id from public.invitations where team_id=%s and invitee_id=%s and status='pending'",
+        (team["id"], invitee_id),
+    ).fetchone()
+    if pending:
+        raise HTTPException(status_code=409, detail="A pending invitation already exists")
+
+    inviter = connection.execute(
+        "select anonymous_name from public.profiles where user_id=%s",
+        (user.id,),
+    ).fetchone()
+    invitation = connection.execute(
+        "insert into public.invitations(team_id,invitee_id,inviter_id,message) values (%s,%s,%s,%s) returning id::text,status,created_at,message",
+        (team["id"], invitee_id, user.id, body.message.strip()),
+    ).fetchone()
+    enqueue_notification(
+        connection,
+        user_id=str(invitee_id),
+        kind="invitation",
+        title="チームへの招待が届きました",
+        body=f"{inviter['anonymous_name']}さんから「{idea['title']}」に招待されました。",
+        reference_type="invitation",
+        reference_id=invitation["id"],
+    )
+    return {
+        **invitation,
+        "team_id": str(team["id"]),
+        "idea_title": idea["title"],
+        "inviter_name": inviter["anonymous_name"],
+    }
+
+
+@router.delete(
+    "/ideas/{idea_id}/proposal-targets/{target_id}/invitation",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def cancel_proposal_invitation(
+    idea_id: UUID,
+    target_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
+) -> None:
+    target = _proposal_invitation_target(connection, idea_id, target_id)
+    idea = _lock_idea(connection, idea_id)
+    if idea["deleted_at"] is not None:
+        raise HTTPException(status_code=404, detail="Idea not found")
+    if idea["author_id"] != user.id:
+        raise HTTPException(status_code=403, detail="Only the idea owner can cancel proposal invitations")
+    team = connection.execute(
+        "select id,leader_id from public.teams where idea_id=%s for update",
+        (idea_id,),
+    ).fetchone()
+    if team is None or team["leader_id"] != user.id:
+        raise HTTPException(status_code=404, detail="Pending invitation not found")
+    cancelled = connection.execute(
+        "update public.invitations set status='cancelled',decided_at=now() where team_id=%s and invitee_id=%s and inviter_id=%s and status='pending' returning id",
+        (team["id"], target["author_id"], user.id),
+    ).fetchone()
+    if cancelled is None:
+        raise HTTPException(status_code=404, detail="Pending invitation not found")
 
 
 @router.get("/me/invitations", response_model=list[InvitationResponse])

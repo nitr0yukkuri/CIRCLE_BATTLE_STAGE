@@ -9,7 +9,7 @@ export function useApplicationMutations({ navigate, notify }: { navigate: (page:
   const invalidateApplications = () => queryClient.invalidateQueries({ queryKey: ["ideas"], predicate: query => query.queryKey[2] === "applications" });
   const invalidateIdeas = () => queryClient.invalidateQueries({ queryKey: ["ideas"] });
   const applyMutation = useMutation({
-    mutationFn: (ideaId: string) => applicationsApi.apply(ideaId, "一緒に作りたいです。参加を希望します。"),
+    mutationFn: (ideaId: string) => applicationsApi.apply(ideaId, ""),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["applications", "mine"] }); notify("参加申請を送りました"); },
     onError: error => notify(errorMessage(error)),
   });
