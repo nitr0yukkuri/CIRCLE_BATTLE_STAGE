@@ -1,4 +1,4 @@
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlsplit
 
 import httpx
 from fastapi import HTTPException
@@ -36,8 +36,11 @@ def _encoded_path(path: str) -> str:
 def create_upload_url(bucket: str, path: str, content_type: str) -> dict[str,str]:
     result=_storage_request("POST",f"object/upload/sign/{bucket}/{_encoded_path(path)}",json_body={"upsert":False,"contentType":content_type})
     signed=result.get("url") or result.get("signedURL") or result.get("signedUrl")
-    token=result.get("token")
-    if not isinstance(signed,str) or not isinstance(token,str):
+    if not isinstance(signed,str):
+        raise HTTPException(status_code=503,detail="File storage did not return a signed upload URL")
+    # The Storage REST endpoint normally puts the token in the URL query.
+    token=result.get("token") or parse_qs(urlsplit(signed).query).get("token", [None])[0]
+    if not isinstance(token,str) or not token:
         raise HTTPException(status_code=503,detail="File storage did not return a signed upload URL")
     settings=get_settings()
     if signed.startswith("http"):
