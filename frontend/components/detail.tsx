@@ -95,7 +95,7 @@ export type ProposalInvitationViewState = {
   sentMessage?: string;
 };
 
-export function ProposalThread({ proposal, replies, replyError, colors, ownName, ownSkill, onReply, invitations, onOpenInvitation, onChangeInvitationMessage, onSendInvitation, onCancelInvitation }: {
+export function ProposalThread({ proposal, replies, replyError, colors, ownName, ownSkill, onReply, invitations, onOpenInvitation, onChangeInvitationMessage, onSendInvitation, onCancelInvitation, onAdopt }: {
   proposal: Proposal; replies: ProposalReply[]; replyError: Error | null; colors: Map<string, string>;
   ownName?: string; ownSkill?: string; onReply: (mentionName?: string) => void;
   invitations: Record<string, ProposalInvitationViewState>;
@@ -103,6 +103,7 @@ export function ProposalThread({ proposal, replies, replyError, colors, ownName,
   onChangeInvitationMessage?: (targetId: string, message: string) => void;
   onSendInvitation?: (targetId: string) => void;
   onCancelInvitation?: (targetId: string) => void;
+  onAdopt?: () => void;
 }) {
   const own = proposal.author_name === ownName;
   const renderInvitationAction = (targetId: string, authorName: string) => {
@@ -137,6 +138,9 @@ export function ProposalThread({ proposal, replies, replyError, colors, ownName,
         <div className="proposal-actions restored-reply-actions">
           <button className="reply-action" onClick={() => onReply(proposal.author_name)}><Icon name="chat" size={15}/>返信</button>
           {renderInvitationAction(proposal.id, proposal.author_name)}
+          {onAdopt && <button className="reply-action" disabled={Boolean(proposal.adopted_at)} onClick={onAdopt}>
+            {proposal.adopted_at ? "採用済み" : "採用する"}
+          </button>}
         </div>
         {renderInvitationDetails(proposal.id)}
       </div>

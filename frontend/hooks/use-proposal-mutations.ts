@@ -6,8 +6,8 @@ import { proposalRepliesQuery } from "@/lib/queries/ideas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Dispatch, SetStateAction } from "react";
 
-export function useProposalMutations({ setReply, setReplyingTo, setReplyMention, notify }: {
-  setReply: Dispatch<SetStateAction<string>>; setReplyingTo: Dispatch<SetStateAction<string>>;
+export function useProposalMutations({ selectedIdeaId, setReply, setReplyingTo, setReplyMention, notify }: {
+  selectedIdeaId: string; setReply: Dispatch<SetStateAction<string>>; setReplyingTo: Dispatch<SetStateAction<string>>;
   setReplyMention: Dispatch<SetStateAction<string>>; notify: (message: string) => void;
 }) {
   const queryClient = useQueryClient();
@@ -20,5 +20,36 @@ export function useProposalMutations({ setReply, setReplyingTo, setReplyMention,
     },
     onError: error => notify(errorMessage(error)),
   });
-  return { proposalMutation };
+  const adoptMutation = useMutation({
+    mutationFn: (proposalId: string) => proposalsApi.adoptProposal(proposalId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["ideas", selectedIdeaId, "proposals"] }),
+    onError: error => notify(errorMessage(error)),
+  });
+  const sendProposalInvitationMutation = useMutation({
+    mutationFn: ({ ideaId, targetId, message }: { ideaId: string; targetId: string; message: string }) =>
+      proposalsApi.inviteProposalTarget(ideaId, targetId, message),
+    onSuccess: async (_result, { ideaId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["ideas", ideaId, "proposal-invitations"] }),
+        queryClient.invalidateQueries({ queryKey: ["invitations"] }),
+        queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+      ]);
+      notify("招待を送りました");
+    },
+    onError: error => notify(errorMessage(error)),
+  });
+  const cancelProposalInvitationMutation = useMutation({
+    mutationFn: ({ ideaId, targetId }: { ideaId: string; targetId: string }) =>
+      proposalsApi.cancelProposalInvitation(ideaId, targetId),
+    onSuccess: async (_result, { ideaId }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["ideas", ideaId, "proposal-invitations"] }),
+        queryClient.invalidateQueries({ queryKey: ["invitations"] }),
+        queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+      ]);
+      notify("招待を取り消しました");
+    },
+    onError: error => notify(errorMessage(error)),
+  });
+  return { proposalMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation };
 }
