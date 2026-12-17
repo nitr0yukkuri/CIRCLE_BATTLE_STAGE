@@ -19,11 +19,12 @@ export function usePullToRefresh(
   refreshCallback.current = onRefresh;
 
   useEffect(() => {
-    const scroll = scrollRef.current;
-    if (!scroll || !enabled) {
+    const scrollElement = scrollRef.current;
+    if (scrollElement === null || !enabled) {
       setPullDistance(0);
       return;
     }
+    const scroll: HTMLDivElement = scrollElement;
 
     let startY: number | null = null;
     let isPulling = false;
