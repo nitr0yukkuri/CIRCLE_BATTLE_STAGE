@@ -33,7 +33,10 @@ try {
   await db.exec(await read('supabase/migrations/20261214140000_api_rls_roles.sql'));
   await db.exec(await read('supabase/migrations/20261214150000_grant_api_roles_to_postgres.sql'));
   await db.exec(await read('supabase/migrations/20261214160000_grant_anon_rls_helpers.sql'));
+  await db.exec(await read('supabase/migrations/20261214170000_add_reply_notifications.sql'));
   await db.exec(await read('supabase/migrations/20261214180000_restore_ecc_domain_gate.sql'));
+  await db.exec(await read('supabase/migrations/20261215100000_fix_api_workflow_rls.sql'));
+  await db.exec(await read('supabase/migrations/20261217100000_seed_profile_skills.sql'));
   const unprotected = await db.query(`
     select c.relname
     from pg_class c join pg_namespace n on n.oid = c.relnamespace

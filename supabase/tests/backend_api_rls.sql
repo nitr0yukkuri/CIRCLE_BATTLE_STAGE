@@ -17,6 +17,26 @@ insert into auth.users (id) values
   ('a3000000-0000-0000-0000-000000000002'),
   ('a3000000-0000-0000-0000-000000000003'),
   ('a3000000-0000-0000-0000-000000000004');
+
+-- Applicant B can select a seeded profile skill using the exact API role.
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000002', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000002","role":"authenticated","email":"b@ecc.ac.jp"}', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role spark_api_authenticated;
+select pg_temp.assert_count((
+  select count(*) from public.skills
+  where name in ('フロントエンド', 'バックエンド', 'インフラ')
+), 3, 'profile skills are seeded and readable');
+delete from public.user_skills where user_id='a3000000-0000-0000-0000-000000000002';
+insert into public.user_skills(user_id, skill_id, level)
+select 'a3000000-0000-0000-0000-000000000002', id, 1
+from public.skills where name='フロントエンド';
+select pg_temp.assert_count((
+  select count(*) from public.user_skills
+  where user_id='a3000000-0000-0000-0000-000000000002'
+), 1, 'API user can save a selected profile skill');
+reset role;
+
 insert into public.ideas (id, author_id, title, description, visibility, status, max_members)
 values ('a4000000-0000-0000-0000-000000000001', 'a3000000-0000-0000-0000-000000000001', 'RLS flow', 'idea', 'public', 'recruiting', 4);
 
