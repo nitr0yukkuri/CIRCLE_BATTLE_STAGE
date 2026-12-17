@@ -7,6 +7,10 @@ button, input, textarea { font: inherit; }
 button { color: inherit; cursor: pointer; }
 .viewport { min-height: 100dvh; display: grid; place-items: center; padding: 0; }
 .app-shell {
+  --topbar-safe-area: 0px;
+  --topbar-height: calc(52px + var(--topbar-safe-area));
+  --team-tabs-height: 49px;
+  --topbar-and-tabs-height: calc(var(--topbar-height) + var(--team-tabs-height));
   --bottom-nav-safe-area: 0px;
   --bottom-nav-height: calc(80px + var(--bottom-nav-safe-area));
   width: min(100vw, 390px);
@@ -19,7 +23,7 @@ button { color: inherit; cursor: pointer; }
   border-radius: 26px;
   box-shadow: 0 12px 40px #18203312;
 }
-.topbar { height: 58px; position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: 0 18px; background: #fff; border-bottom: 1px solid var(--border); }
+.topbar { height: var(--topbar-height); position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: var(--topbar-safe-area) 18px 0; background: var(--surface); border-bottom: 1px solid var(--border); }
 .brand-title { font-size: 21px; line-height: 1; font-weight: 650; letter-spacing: -.035em; }
 .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .icon-button { width: 34px; height: 34px; border: 0; background: transparent; display: inline-grid; place-items: center; border-radius: 50%; position: relative; }
@@ -39,17 +43,16 @@ button { color: inherit; cursor: pointer; }
 .talk-topbar .team-heading { gap: 3px; }
 .talk-topbar .team-heading b { font-size: 15px; line-height: 1.3; }
 .talk-topbar .team-members-toggle { font-size: 12px; line-height: 1.35; }
-.tabs { position: relative; height: 49px; display: flex; align-items: stretch; gap: 34px; padding: 0 20px; border-bottom: 1px solid var(--border); background: white; }
-.app-shell > .tabs { position: absolute; z-index: 4; top: 58px; left: 0; right: 0; }
-.app-shell > .team-subtitle + .tabs { top: 58px; }
+.tabs { position: relative; height: var(--team-tabs-height); display: flex; align-items: stretch; gap: 34px; padding: 0 20px; border-bottom: 1px solid var(--border); background: white; }
+.app-shell > .tabs { position: absolute; z-index: 4; top: var(--topbar-height); left: 0; right: 0; }
 .screen-scroll > .tabs { height: 35px; margin: -2px 2px 12px; padding: 0 2px; }
 .tab { min-width: 44px; position: relative; border: 0; padding: 0 3px; background: transparent; color: #74777e; font-size: 15px; }
 .tab.is-selected { color: var(--ink); font-weight: 650; }
 .tab.is-selected::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: -1px; height: 2px; border-radius: 3px; background: var(--ink); }
-.screen-scroll { position: absolute; top: 58px; bottom: var(--bottom-nav-height); left: 0; right: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 17px 24px; scrollbar-width: none; }
+.screen-scroll { position: absolute; top: var(--topbar-height); bottom: var(--bottom-nav-height); left: 0; right: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 17px 24px; scrollbar-width: none; }
 .screen-scroll::-webkit-scrollbar { display: none; }
 .screen-scroll:has(> .tabs) { padding-top: 14px; }
-.screen-scroll.scroll-chat { top: 107px; bottom: 82px; padding-top: 8px; }
+.screen-scroll.scroll-chat { top: var(--topbar-and-tabs-height); bottom: 82px; padding-top: 8px; }
 .bottom-nav { height: var(--bottom-nav-height); position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; padding: 0 12px calc(12px + var(--bottom-nav-safe-area)); display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #e7e7e9; background: #fff; }
 .nav-item { width: 42px; height: 54px; display: grid; place-items: center; border: 0; border-radius: 14px; color: #36383c; background: transparent; }
 .nav-item:hover { background: #f4f4f5; }

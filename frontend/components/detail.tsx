@@ -95,9 +95,11 @@ export type ProposalInvitationViewState = {
   sentMessage?: string;
 };
 
-export function ProposalThread({ proposal, replies, replyError, colors, ownName, ownSkill, onReply, invitations, onOpenInvitation, onChangeInvitationMessage, onSendInvitation, onCancelInvitation, onAdopt }: {
+export function ProposalThread({ proposal, replies, replyError, colors, ownName, ownSkill, onReply, onDelete, deletePending, invitations, onOpenInvitation, onChangeInvitationMessage, onSendInvitation, onCancelInvitation, onAdopt }: {
   proposal: Proposal; replies: ProposalReply[]; replyError: Error | null; colors: Map<string, string>;
   ownName?: string; ownSkill?: string; onReply: (mentionName?: string) => void;
+  onDelete?: () => void;
+  deletePending?: boolean;
   invitations: Record<string, ProposalInvitationViewState>;
   onOpenInvitation?: (targetId: string) => void;
   onChangeInvitationMessage?: (targetId: string, message: string) => void;
@@ -137,6 +139,8 @@ export function ProposalThread({ proposal, replies, replyError, colors, ownName,
         <button className="reply-message" onClick={() => onReply(proposal.author_name)}>{proposal.body}</button>
         <div className="proposal-actions restored-reply-actions">
           <button className="reply-action" onClick={() => onReply(proposal.author_name)}><Icon name="chat" size={15}/>返信</button>
+          {onDelete && <button type="button" className="reply-action owner-post-action delete-post-action"
+            onClick={onDelete} disabled={deletePending} aria-label="返信を削除"><Icon name="trash" size={17}/>削除</button>}
           {renderInvitationAction(proposal.id, proposal.author_name)}
           {onAdopt && <button className="reply-action" disabled={Boolean(proposal.adopted_at)} onClick={onAdopt}>
             {proposal.adopted_at ? "採用済み" : "採用する"}

@@ -22,6 +22,7 @@ import { useBottomNavIndicator } from "@/hooks/use-bottom-nav-indicator";
 import { useReplyComposer, useReplyActions } from "@/hooks/use-reply-composer";
 import { usePageTransition } from "@/hooks/use-page-transition";
 import type { PageTransition } from "@/hooks/use-page-transition";
+import { useScreenScroll } from "@/hooks/use-screen-scroll";
 
 type AppPage = "home" | "search" | "post" | "notifications" | "groups" | "account" | "detail" | "talk" | "teamIdea" | "summary" | "userProfile" | "myIdeas" | "saved" | "applications" | "login";
 
@@ -59,6 +60,8 @@ export function useConnectedPage() {
   const bottomNavRef = useRef<HTMLElement>(null);
   const bottomNavIndicatorRef = useRef<HTMLSpanElement>(null);
   const markingChatNotificationIds = useRef(new Set<string>());
+  const scrollViewKey = JSON.stringify([page, selectedIdeaId, selectedTeamId, selectedProfileId, page === "home" ? homeTab : null]);
+  const { screenScrollRef, rememberScrollPosition, scrollToTop } = useScreenScroll(scrollViewKey);
 
   const notify = (message: string) => {
     setToast(message);
@@ -66,7 +69,8 @@ export function useConnectedPage() {
     toastTimer.current = setTimeout(() => setToast(""), 2800);
   };
 
-  const readRoute = () => {
+  const readRoute = (event?: PopStateEvent) => {
+    if (event) rememberScrollPosition();
     const url = new URL(window.location.href);
     const screen = url.searchParams.get("screen") as AppPage | null;
     const transition = pendingRouteTransition.current;
@@ -128,6 +132,7 @@ export function useConnectedPage() {
   function navigate(next: AppPage, params: { idea?: string; team?: string; user?: string } = {}, replace = false, transition?: PageTransition) {
     const pageTransition = transition ?? (!replace && BACK_NAVIGABLE_PAGES.has(next) ? "forward" : null);
     const updateRoute = () => {
+      rememberScrollPosition();
       setPage(next);
       const keepTeamMembersForProfile = next === "userProfile" && showTeamMembers && Boolean(params.team) && params.team === selectedTeamId;
       teamMembersReturnId.current = keepTeamMembersForProfile ? selectedTeamId : null;
@@ -161,9 +166,18 @@ export function useConnectedPage() {
   }
 
   function selectNavPage(target: AppPage) {
+    if (target === page) {
+      scrollToTop();
+      return;
+    }
     bottomNavIndicatorRef.current?.classList.add("is-ready");
     bottomNavRef.current?.classList.add("has-moving-indicator");
     navigate(target);
+  }
+
+  function selectHomeTab(tab: string) {
+    rememberScrollPosition();
+    setHomeTab(tab);
   }
 
   useEffect(() => {
@@ -196,7 +210,7 @@ export function useConnectedPage() {
     setDraftTags, setSelectedImages, setHomeTab, setEditingIdea, navigate, notify,
   });
   const { applyMutation, withdrawApplicationMutation, approveApplicationMutation, rejectApplicationMutation } = useApplicationMutations({ navigate, notify });
-  const { proposalMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation } = useProposalMutations({ selectedIdeaId, setReply, setReplyingTo, setReplyMention, notify });
+  const { proposalMutation, deleteProposalMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation } = useProposalMutations({ selectedIdeaId, setReply, setReplyingTo, setReplyMention, notify });
   const { messageMutation, summaryMutation, summaryConsentMutation } = useTeamMutations({ selectedTeamId, setChatInput, notify });
   const { invitationMutation, notificationReadMutation, chatNotificationsReadMutation } = useNotificationMutations({ notify });
 
@@ -339,7 +353,7 @@ export function useConnectedPage() {
   const bottomHidden = isTeamScreen || ["detail", "account", "myIdeas", "saved", "applications", "userProfile"].includes(page);
 
   const pageTitle = page === "home" ? "ホーム" : page === "search" ? "検索" : page === "post" ? "アイデアを投稿" : page === "notifications" ? "通知" : page === "groups" ? "グループ" : page === "account" ? "アカウント" : page === "detail" ? "詳細" : isTeamScreen ? teamName : page === "userProfile" ? "ユーザー" : page === "myIdeas" ? "自分の投稿" : page === "applications" ? "保留中の申請" : "保存した投稿";
-  return { page, pageTransition, selectedTeamId, isAuthenticated, authReady, authPending, authError, homeTab, setHomeTab, query, setQuery, groupQuery, setGroupQuery, selectedTags, title, setTitle, description, setDescription, draftTags, setDraftTags, selectedImages, setSelectedImages, savedDraftId, activeDraft, showDraftList, setShowDraftList, restoreDraft, editingIdea, setEditingIdea, closeEditingIdea, updateIdeaMutation, reply, setReply, replyMention, chatInput, setChatInput, showTeamMembers, setShowTeamMembers, toast, fileRef, teamMembersToggleRef, teamMembersPopoverRef, notify, navigate, goBack, focusReplyInput, toggleTag, feedQuery, hasSearchCriteria, searchState, detailQuery, proposals, proposalItems, threadQueries, myIdeas, savedIdeas, me, skills, ownSkill, skillMutation, teams, teamDetail, teamMessages, notifications, invitations, publicProfile, applications, createIdeaMutation, applyMutation, withdrawApplicationMutation, approveApplicationMutation, rejectApplicationMutation, proposalMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation, messageMutation, summaryMutation, summaryConsentMutation, invitationMutation, notificationReadMutation, deleteIdeaMutation, signInWithMicrosoft, signOut, submitIdea, saveIdea, selectImages, submitReply, startReply, handleReplyKeyDown, submitMessage, openIdeaById, openTeam, handleLike, handleSave, handleEditIdea, handleDeleteIdea, handleJoin, homeIdeas, searchResults, activeIdea, replyTarget, replyColors, ownName, activeApplication, renderFeed, teamMember, profileSkills, teamName, messages, notificationItems, invitationItems, homeTabs, nav, isTeamScreen, bottomHidden, pageTitle };
+  return { page, pageTransition, screenScrollRef, selectedTeamId, isAuthenticated, authReady, authPending, authError, homeTab, selectHomeTab, query, setQuery, groupQuery, setGroupQuery, selectedTags, title, setTitle, description, setDescription, draftTags, setDraftTags, selectedImages, setSelectedImages, savedDraftId, activeDraft, showDraftList, setShowDraftList, restoreDraft, editingIdea, setEditingIdea, closeEditingIdea, updateIdeaMutation, reply, setReply, replyMention, chatInput, setChatInput, showTeamMembers, setShowTeamMembers, toast, fileRef, teamMembersToggleRef, teamMembersPopoverRef, notify, navigate, goBack, focusReplyInput, toggleTag, feedQuery, hasSearchCriteria, searchState, detailQuery, proposals, proposalItems, threadQueries, myIdeas, savedIdeas, me, skills, ownSkill, skillMutation, teams, teamDetail, teamMessages, notifications, invitations, publicProfile, applications, createIdeaMutation, applyMutation, withdrawApplicationMutation, approveApplicationMutation, rejectApplicationMutation, proposalMutation, deleteProposalMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation, messageMutation, summaryMutation, summaryConsentMutation, invitationMutation, notificationReadMutation, deleteIdeaMutation, signInWithMicrosoft, signOut, submitIdea, saveIdea, selectImages, submitReply, startReply, handleReplyKeyDown, submitMessage, openIdeaById, openTeam, handleLike, handleSave, handleEditIdea, handleDeleteIdea, handleJoin, homeIdeas, searchResults, activeIdea, replyTarget, replyColors, ownName, activeApplication, renderFeed, teamMember, profileSkills, teamName, messages, notificationItems, invitationItems, homeTabs, nav, isTeamScreen, bottomHidden, pageTitle };
 }
 
 export type ConnectedPageState = ReturnType<typeof useConnectedPage>;

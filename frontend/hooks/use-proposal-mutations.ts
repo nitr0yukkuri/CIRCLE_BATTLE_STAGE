@@ -2,7 +2,7 @@
 
 import { errorMessage } from "@/components/core";
 import { proposalsApi } from "@/lib/api/proposals";
-import { proposalRepliesQuery } from "@/lib/queries/ideas";
+import { proposalRepliesQuery, proposalsQuery } from "@/lib/queries/ideas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Dispatch, SetStateAction } from "react";
 
@@ -17,6 +17,18 @@ export function useProposalMutations({ selectedIdeaId, setReply, setReplyingTo, 
       setReply(""); setReplyingTo(""); setReplyMention("");
       await Promise.all([queryClient.invalidateQueries({ queryKey: ["ideas"] }), ...(proposalId ? [queryClient.invalidateQueries({ queryKey: proposalRepliesQuery(proposalId).queryKey })] : [])]);
       notify("返信を投稿しました");
+    },
+    onError: error => notify(errorMessage(error)),
+  });
+  const deleteProposalMutation = useMutation({
+    mutationFn: ({ proposalId }: { ideaId: string; proposalId: string }) => proposalsApi.deleteProposal(proposalId),
+    onSuccess: async (_result, { ideaId, proposalId }) => {
+      setReplyingTo(current => current === proposalId ? "" : current);
+      const { queryKey } = proposalsQuery(ideaId);
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, current => current?.filter(proposal => proposal.id !== proposalId));
+      await queryClient.invalidateQueries({ queryKey: ["ideas"] });
+      notify("返信を削除しました");
     },
     onError: error => notify(errorMessage(error)),
   });
@@ -51,5 +63,5 @@ export function useProposalMutations({ selectedIdeaId, setReply, setReplyingTo, 
     },
     onError: error => notify(errorMessage(error)),
   });
-  return { proposalMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation };
+  return { proposalMutation, deleteProposalMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation };
 }

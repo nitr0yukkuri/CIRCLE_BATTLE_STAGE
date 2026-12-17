@@ -47,7 +47,7 @@ export default function ConnectedPage() {
     </div>}
     {isTeamScreen && <Tabs className="team-tabs" items={["トーク", "アイデア詳細", "まとめ"]} selected={page === "talk" ? "トーク" : page === "teamIdea" ? "アイデア詳細" : "まとめ"}
       onSelect={value => navigate(value === "トーク" ? "talk" : value === "アイデア詳細" ? "teamIdea" : "summary", { team: selectedTeamId }, true)}/>}
-    <div className={`screen-scroll ${page === "post" ? "scroll-post" : ""} ${page === "talk" ? "scroll-chat" : ""} ${page === "teamIdea" ? "scroll-team-idea" : ""} ${page === "summary" ? "scroll-summary" : ""} ${page === "detail" ? "scroll-detail" : ""} ${["account", "myIdeas", "saved", "applications"].includes(page) ? "scroll-account" : ""} ${page === "userProfile" ? "scroll-profile" : ""}`} key={page}>
+    <div ref={state.screenScrollRef} className={`screen-scroll ${page === "post" ? "scroll-post" : ""} ${page === "talk" ? "scroll-chat" : ""} ${page === "teamIdea" ? "scroll-team-idea" : ""} ${page === "summary" ? "scroll-summary" : ""} ${page === "detail" ? "scroll-detail" : ""} ${["account", "myIdeas", "saved", "applications"].includes(page) ? "scroll-account" : ""} ${page === "userProfile" ? "scroll-profile" : ""}`} key={page}>
       {page === "home" && <HomeScreen state={state}/>}
 
       {page === "search" && <SearchScreen state={state}/>}
@@ -77,7 +77,22 @@ export default function ConnectedPage() {
 
     {page === "post" && showDraftList && <DraftListModal state={state}/>}
 
-    {page === "detail" && activeIdea && (isAuthenticated ? <form className="reply-composer detail-composer" onSubmit={submitReply}>{ownName ? <Avatar color={replyColors.get(ownName)} size="small"/> : <RandomAnonymousAvatar size="small"/>}<div className="reply-input-wrap">{replyTarget && <span className="reply-mention">@{(replyMention || replyTarget.author_name) === ownName ? "あなた" : "匿名ユーザー"}</span>}<input ref={focusReplyInput} value={reply} onChange={event => setReply(event.target.value)} onKeyDown={handleReplyKeyDown} placeholder="返信" aria-label="アイデアに返信"/></div><button className="round-send" type="submit" disabled={proposalMutation.isPending} aria-label="返信を送る"><Icon name="send" size={16}/></button></form> : <div className="reply-composer detail-composer guest-composer"><button className="text-link" onClick={() => navigate("login")}>ログインして返信する</button></div>)}
+    {page === "detail" && activeIdea && (isAuthenticated ? (
+      <form className="reply-composer detail-composer" onSubmit={submitReply}>
+        {ownName ? <Avatar color={replyColors.get(ownName)} size="small"/> : <RandomAnonymousAvatar size="small"/>}
+        <div className="reply-input-wrap">
+          {replyTarget && <span className="reply-mention">@{(replyMention || replyTarget.author_name) === ownName ? "あなた" : "匿名ユーザー"}</span>}
+          <textarea
+            ref={focusReplyInput} value={reply} onChange={event => setReply(event.target.value)}
+            onKeyDown={handleReplyKeyDown} rows={2} enterKeyHint="enter"
+            placeholder="返信" aria-label="アイデアに返信"
+          />
+        </div>
+        <button className="round-send" type="submit" disabled={proposalMutation.isPending} aria-label="返信を送る">
+          <Icon name="send" size={16}/>
+        </button>
+      </form>
+    ) : <div className="reply-composer detail-composer guest-composer"><button className="text-link" onClick={() => navigate("login")}>ログインして返信する</button></div>)}
     {page === "talk" && <form className="message-composer" onSubmit={submitMessage}><input value={chatInput} onChange={event => setChatInput(event.target.value)} placeholder="メッセージを入力" aria-label="メッセージを入力"/><button type="submit" className="round-send" disabled={messageMutation.isPending} aria-label="メッセージを送る"><Icon name="send" size={16}/></button></form>}
     {!bottomHidden && nav}
     {editingIdea && <section className="idea-edit-page">
