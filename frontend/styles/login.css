@@ -19,4 +19,3 @@
 /* Updated to match the latest Spark screens in Figma. */
 :root { --canvas: #f5f6f8; --border: #e2e4e7; --green: #29966a; --green-bg: #e8f7ee; }
 .app-shell { background: var(--canvas); }
-.topbar { background: #fff; }

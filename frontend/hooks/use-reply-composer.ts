@@ -9,9 +9,9 @@ export function useReplyComposer() {
   const [reply, setReply] = useState("");
   const [replyingTo, setReplyingTo] = useState("");
   const [replyMention, setReplyMention] = useState("");
-  const replyInputRef = useRef<HTMLInputElement>(null);
+  const replyInputRef = useRef<HTMLTextAreaElement>(null);
 
-  const focusReplyInput = useCallback((input: HTMLInputElement | null) => {
+  const focusReplyInput = useCallback((input: HTMLTextAreaElement | null) => {
     replyInputRef.current = input;
     if (input && focusReply) {
       input.focus();
@@ -25,7 +25,7 @@ export function useReplyComposer() {
 export function useReplyActions({ reply, replyingTo, setReply, setReplyingTo, setReplyMention, setFocusReply, replyInputRef, selectedIdeaId, isAuthenticated, authReady, navigate, proposalMutation }: {
   reply: string; replyingTo: string; selectedIdeaId: string; isAuthenticated: boolean; authReady: boolean;
   setReply: Dispatch<SetStateAction<string>>; setReplyingTo: Dispatch<SetStateAction<string>>; setReplyMention: Dispatch<SetStateAction<string>>;
-  setFocusReply: Dispatch<SetStateAction<boolean>>; replyInputRef: RefObject<HTMLInputElement | null>;
+  setFocusReply: Dispatch<SetStateAction<boolean>>; replyInputRef: RefObject<HTMLTextAreaElement | null>;
   navigate: (page: "login") => void; proposalMutation: ReturnType<typeof useProposalMutations>["proposalMutation"];
 }) {
   function submitReply(event: FormEvent<HTMLFormElement>) {
@@ -42,8 +42,8 @@ export function useReplyActions({ reply, replyingTo, setReply, setReplyingTo, se
     if (replyInputRef.current) replyInputRef.current.focus();
     else setFocusReply(true);
   }
-  function handleReplyKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (!replyingTo || event.key !== "Backspace") return;
+  function handleReplyKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (!replyingTo || event.key !== "Backspace" || event.nativeEvent.isComposing) return;
     const input = event.currentTarget;
     if ((input.selectionStart ?? 0) !== 0 || (input.selectionEnd ?? 0) !== 0) return;
     event.preventDefault();

@@ -7,8 +7,13 @@ import type { ConnectedPageState } from "@/screens/useConnectedPage";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-export function DetailScreen({ state }: { state: Pick<ConnectedPageState, "isAuthenticated" | "navigate" | "detailQuery" | "proposals" | "proposalItems" | "threadQueries" | "me" | "ownSkill" | "applications" | "applyMutation" | "withdrawApplicationMutation" | "adoptMutation" | "sendProposalInvitationMutation" | "cancelProposalInvitationMutation" | "startReply" | "handleLike" | "handleSave" | "handleEditIdea" | "handleDeleteIdea" | "handleJoin" | "activeIdea" | "replyColors" | "ownName" | "activeApplication"> }) {
-  const { isAuthenticated, navigate, detailQuery, proposals, proposalItems, threadQueries, me, ownSkill, applications, applyMutation, withdrawApplicationMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation, startReply, handleLike, handleSave, handleEditIdea, handleDeleteIdea, handleJoin, activeIdea, replyColors, ownName, activeApplication } = state;
+export function DetailScreen({ state }: { state: Pick<ConnectedPageState, "isAuthenticated" | "navigate" | "detailQuery" | "proposals" | "proposalItems" | "threadQueries" | "me" | "ownSkill" | "applications" | "applyMutation" | "withdrawApplicationMutation" | "deleteProposalMutation" | "adoptMutation" | "sendProposalInvitationMutation" | "cancelProposalInvitationMutation" | "startReply" | "handleLike" | "handleSave" | "handleEditIdea" | "handleDeleteIdea" | "handleJoin" | "activeIdea" | "replyColors" | "ownName" | "activeApplication"> }) {
+  const {
+    isAuthenticated, navigate, detailQuery, proposals, proposalItems, threadQueries, me, ownSkill, applications,
+    applyMutation, withdrawApplicationMutation, deleteProposalMutation, adoptMutation, sendProposalInvitationMutation,
+    cancelProposalInvitationMutation, startReply, handleLike, handleSave, handleEditIdea, handleDeleteIdea, handleJoin,
+    activeIdea, replyColors, ownName, activeApplication,
+  } = state;
   const [invitationViews, setInvitationViews] = useState<Record<string, ProposalInvitationViewState>>({});
   const isIdeaOwner = Boolean(activeIdea && me.data?.public_id === activeIdea.author_public_id);
   const proposalInvitationsQuery = useQuery({
@@ -29,6 +34,13 @@ export function DetailScreen({ state }: { state: Pick<ConnectedPageState, "isAut
       [proposalId]: { ...(current[proposalId] ?? { open: false, draft: "" }), ...update },
     }));
   };
+
+  function deleteReply(ideaId: string, proposalId: string) {
+    if (deleteProposalMutation.isPending) return;
+    const confirmed = window.confirm("この返信を削除しますか？\nこの返信に付いた返信も削除されます。この操作は取り消せません。");
+    if (confirmed) deleteProposalMutation.mutate({ ideaId, proposalId });
+  }
+
   return ((detailQuery.isPending ? <LoadingState>アイデアを読み込んでいます…</LoadingState>
         : activeIdea ? <>
           <IdeaDetailView idea={activeIdea} replyCount={proposals.data?.length ?? activeIdea.proposals}
@@ -42,6 +54,8 @@ export function DetailScreen({ state }: { state: Pick<ConnectedPageState, "isAut
                 proposal={proposal} replies={threadQueries[index].data ?? []} replyError={threadQueries[index].error}
                 colors={replyColors} ownName={ownName} ownSkill={ownSkill}
                 onReply={mentionName => startReply(proposal.id, mentionName)}
+                onDelete={isAuthenticated && ownName === proposal.author_name ? () => deleteReply(activeIdea.id, proposal.id) : undefined}
+                deletePending={deleteProposalMutation.isPending}
                 invitations={invitationsForView}
                 onOpenInvitation={isIdeaOwner ? targetId => updateInvitationView(targetId, { open: true }) : undefined}
                 onChangeInvitationMessage={(targetId, message) => updateInvitationView(targetId, { draft: message })}

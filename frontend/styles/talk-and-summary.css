@@ -10,7 +10,7 @@
 .message-composer { height: 82px; position: absolute; z-index: 5; bottom: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid #e7e8ea; background: white; }
 .attach-button { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; border: 0; border-radius: 50%; background: #f3f4f5; }
 .summary-screen { padding-top: 6px; }
-.screen-scroll.scroll-team-idea { top: 107px; bottom: 0; padding-top: 8px; }
+.screen-scroll.scroll-team-idea { top: var(--topbar-and-tabs-height); bottom: 0; padding-top: 8px; }
 .team-idea-detail { display: grid; gap: 20px; padding: 12px 2px 24px; }
 .team-idea-detail > h1 { margin: 0; font-size: 21px; line-height: 1.45; font-weight: 700; }
 .team-idea-description h2, .team-idea-tags h2 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }

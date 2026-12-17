@@ -35,7 +35,7 @@
 .idea-actions .owner-post-action { font-size: 13px !important; }
 .delete-post-action { color: #a54e54 !important; }
 .idea-edit-page { position: absolute; z-index: 12; inset: 0; background: var(--surface); }
-.idea-edit-page .edit-idea-scroll { top: 58px; bottom: 0; padding: 10px 17px 24px; }
+.idea-edit-page .edit-idea-scroll { bottom: 0; padding: 10px 17px 24px; }
 .status-badge.status-closed { border-color: #e2e4e7; background: #f1f2f4; color: #777b83; }
 .idea-image-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 7px; margin: 9px 0; overflow: hidden; border-radius: 13px; }
 .idea-image-gallery img { width: 100%; max-height: 260px; aspect-ratio: 1.25 / 1; object-fit: cover; border-radius: 11px; background: #f2f3f5; }
@@ -44,7 +44,7 @@
 .selected-image-list > div { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 9px; background: #f2f3f5; color: #555a62; font-size: 10px; }
 .selected-image-list span { overflow: hidden; flex: 1; text-overflow: ellipsis; white-space: nowrap; }
 .selected-image-list button { display: grid; place-items: center; border: 0; padding: 3px; background: transparent; color: #777b83; }
-.screen-scroll.scroll-summary { top: 107px; bottom: 0; padding-top: 8px; }
+.screen-scroll.scroll-summary { top: var(--topbar-and-tabs-height); bottom: 0; padding-top: 8px; }
 .summary-text { white-space: pre-wrap; }
 .summary-consent-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .summary-refresh { display: flex; align-items: center; gap: 7px; }
@@ -214,25 +214,18 @@ html.route-view-transition-back::view-transition-old(route-shell) {
 }
 
 @media (max-width: 480px) {
-  .topbar {
-    height: calc(58px + env(safe-area-inset-top, 0px));
-    padding-top: env(safe-area-inset-top, 0px);
-  }
-  .app-shell > .tabs,
-  .app-shell > .team-subtitle + .tabs,
-  .team-members-popover { top: calc(58px + env(safe-area-inset-top, 0px)); }
-  .screen-scroll,
-  .screen-scroll.scroll-detail,
-  .screen-scroll.scroll-account,
-  .screen-scroll.scroll-profile,
-  .idea-edit-page .edit-idea-scroll { top: calc(58px + env(safe-area-inset-top, 0px)); }
-  .screen-scroll.scroll-chat,
-  .screen-scroll.scroll-team-idea,
-  .screen-scroll.scroll-summary { top: calc(107px + env(safe-area-inset-top, 0px)); }
-  .screen-scroll.scroll-chat:has(> .team-section-tabs),
-  .screen-scroll.scroll-team-info { top: calc(58px + env(safe-area-inset-top, 0px)); }
+  html:has(.app-shell > .topbar),
+  body:has(.app-shell > .topbar) { background-color: var(--surface); }
 
-  .app-shell { --bottom-nav-safe-area: env(safe-area-inset-bottom, 0px); }
+  .app-shell {
+    --topbar-safe-area: env(safe-area-inset-top, 0px);
+    --bottom-nav-safe-area: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Safari can use the fixed header's color for the status bar. */
+  .app-shell > .topbar,
+  .idea-edit-page > .topbar { position: fixed; }
+
   .screen-scroll.scroll-chat { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
   .screen-scroll.scroll-detail { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
   .screen-scroll.scroll-account,
