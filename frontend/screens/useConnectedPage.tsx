@@ -113,8 +113,9 @@ export function useConnectedPage() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { setAuthReady(true); return; }
     let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (active) {
+        if (event === "SIGNED_OUT") queryClient.clear();
         setIsAuthenticated(Boolean(session?.user));
         setIdentityDisplayName(getIdentityDisplayName(session?.user?.user_metadata));
         setAuthReady(true);
@@ -128,7 +129,7 @@ export function useConnectedPage() {
       }
     }).catch(() => { if (active) setAuthReady(true); });
     return () => { active = false; subscription.unsubscribe(); if (toastTimer.current) clearTimeout(toastTimer.current); };
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     readRoute();
