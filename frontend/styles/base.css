@@ -6,7 +6,19 @@ html, body { margin: 0; min-height: 100%; background: var(--canvas); color: var(
 button, input, textarea { font: inherit; }
 button { color: inherit; cursor: pointer; }
 .viewport { min-height: 100dvh; display: grid; place-items: center; padding: 0; }
-.app-shell { width: min(100vw, 390px); height: min(100dvh, 844px); min-height: 600px; position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 26px; box-shadow: 0 12px 40px #18203312; }
+.app-shell {
+  --bottom-nav-safe-area: 0px;
+  --bottom-nav-height: calc(80px + var(--bottom-nav-safe-area));
+  width: min(100vw, 390px);
+  height: min(100dvh, 844px);
+  min-height: 600px;
+  position: relative;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 26px;
+  box-shadow: 0 12px 40px #18203312;
+}
 .topbar { height: 58px; position: absolute; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: 0 18px; background: #fff; border-bottom: 1px solid var(--border); }
 .brand-title { font-size: 21px; line-height: 1; font-weight: 650; letter-spacing: -.035em; }
 .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -34,12 +46,12 @@ button { color: inherit; cursor: pointer; }
 .tab { min-width: 44px; position: relative; border: 0; padding: 0 3px; background: transparent; color: #74777e; font-size: 15px; }
 .tab.is-selected { color: var(--ink); font-weight: 650; }
 .tab.is-selected::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: -1px; height: 2px; border-radius: 3px; background: var(--ink); }
-.screen-scroll { position: absolute; top: 58px; bottom: 82px; left: 0; right: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 17px 24px; scrollbar-width: none; }
+.screen-scroll { position: absolute; top: 58px; bottom: var(--bottom-nav-height); left: 0; right: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 17px 24px; scrollbar-width: none; }
 .screen-scroll::-webkit-scrollbar { display: none; }
 .screen-scroll:has(> .tabs) { padding-top: 14px; }
 .screen-scroll.scroll-chat { top: 107px; bottom: 82px; padding-top: 8px; }
-.bottom-nav { height: 82px; position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; padding: 0 15px 13px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #e7e7e9; background: #fff; }
-.nav-item { width: 42px; height: 50px; display: grid; place-items: center; border: 0; border-radius: 14px; color: #36383c; background: transparent; }
+.bottom-nav { height: var(--bottom-nav-height); position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; padding: 0 12px calc(12px + var(--bottom-nav-safe-area)); display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #e7e7e9; background: #fff; }
+.nav-item { width: 42px; height: 54px; display: grid; place-items: center; border: 0; border-radius: 14px; color: #36383c; background: transparent; }
 .nav-item:hover { background: #f4f4f5; }
 .nav-active { color: #141518; }
 .feed-list { display: grid; gap: 14px; padding-top: 4px; }

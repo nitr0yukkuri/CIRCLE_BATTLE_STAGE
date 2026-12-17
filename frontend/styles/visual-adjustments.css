@@ -10,8 +10,8 @@
 .tag-row { margin-top: 7px; }
 .idea-actions { gap: 15px; margin-top: 4px; }
 .status-badge { background: #e5f8eb; border-color: #a9d3b7; color: #278c5f; }
-.bottom-nav { height: 70px; padding: 0 12px 6px; gap: 6px; background: white; }
-.nav-item { width: auto; height: 54px; flex: 1; position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: center; gap: 3px; border-radius: 14px; color: #747982; transition: background .15s ease, color .15s ease; }
+.bottom-nav { gap: 6px; }
+.nav-item { width: auto; flex: 1; position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: center; gap: 3px; border-radius: 14px; color: #747982; transition: background .15s ease, color .15s ease; }
 .nav-icon-wrap { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; transition: background .15s ease, color .15s ease; }
 .nav-item:hover:not(.nav-active) { background: transparent; color: #292b30; }
 .nav-item:hover:not(.nav-active)::before, .nav-item.nav-active::before { content: ""; position: absolute; z-index: 0; inset: 2px 3px; border-radius: 13px; }
