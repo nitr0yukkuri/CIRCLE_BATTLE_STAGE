@@ -21,7 +21,10 @@ export function useScreenScroll(viewKey: string) {
     stopRestoring.current?.();
     positions.current.delete(activeView.current);
     const scroll = screenScrollRef.current;
-    if (scroll) scroll.scrollTop = 0;
+    if (!scroll) return;
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) scroll.scrollTop = 0;
+    else scroll.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
   useLayoutEffect(() => {

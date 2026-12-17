@@ -123,19 +123,18 @@
 .reply-card-nested .reply-action { font-size: 10px; }
 .reply-composer.detail-composer { height: 72px; position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 9px; padding: 0 15px; border-top: 1px solid #e5e6e9; background: white; }
 .detail-composer .reply-input-wrap { min-width: 0; height: 40px; flex: 1; display: flex; align-items: center; gap: 5px; padding: 0 13px; border-radius: 99px; background: #f3f4f6; }
-.detail-composer .reply-input-wrap textarea {
+.detail-composer .reply-input-wrap input {
   flex: 1;
   min-width: 0;
   height: 40px;
-  padding: 2px 0;
+  padding: 0;
   border: 0;
   outline: none;
-  resize: none;
   background: transparent;
   font-size: 13px;
   line-height: 18px;
 }
-.reply-mention { flex: 0 0 auto; align-self: flex-start; margin-top: 2px; color: #0b84b7; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.reply-mention { flex: 0 0 auto; color: #0b84b7; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
 .detail-composer .round-send { width: 38px; height: 38px; }
 .filter-button { display: none; }
 .card-join.invite-sent, .detail-join.invite-sent { border: 1px solid #171719; background: white; color: #171719; box-shadow: none; cursor: pointer; transform: none; }
