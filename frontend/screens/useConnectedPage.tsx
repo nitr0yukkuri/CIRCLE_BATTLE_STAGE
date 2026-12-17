@@ -2,6 +2,7 @@
 
 import type { Idea } from "@/lib/contracts";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { usersApi } from "@/lib/api/users";
 import { useQueryClient } from "@tanstack/react-query";
 import { FormEvent,useEffect,useRef,useState } from "react";
 
@@ -75,6 +76,7 @@ export function useConnectedPage() {
   const bottomNavRef = useRef<HTMLElement>(null);
   const bottomNavIndicatorRef = useRef<HTMLSpanElement>(null);
   const markingChatNotificationIds = useRef(new Set<string>());
+  const syncedIdentityName = useRef<string | null>(null);
   const scrollViewKey = JSON.stringify([page, selectedIdeaId, selectedTeamId, selectedProfileId, page === "home" ? homeTab : null]);
   const { screenScrollRef, rememberScrollPosition, scrollToTop } = useScreenScroll(scrollViewKey);
 
@@ -115,7 +117,10 @@ export function useConnectedPage() {
     let active = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (active) {
-        if (event === "SIGNED_OUT") queryClient.clear();
+        if (event === "SIGNED_OUT") {
+          queryClient.clear();
+          syncedIdentityName.current = null;
+        }
         setIsAuthenticated(Boolean(session?.user));
         setIdentityDisplayName(getIdentityDisplayName(session?.user?.user_metadata));
         setAuthReady(true);
@@ -225,6 +230,21 @@ export function useConnectedPage() {
   const { me, skills, ownSkill, skillMutation, publicProfile } = useAccountQueries({
     isAuthenticated, authReady, selectedProfileId, isProfile: page === "userProfile", notify,
   });
+
+  useEffect(() => {
+    if (!isAuthenticated || !authReady) {
+      if (!isAuthenticated) syncedIdentityName.current = null;
+      return;
+    }
+    const name = identityDisplayName?.trim();
+    if (!name || !me.isSuccess || !me.data || me.data.full_name?.trim()) return;
+    if (syncedIdentityName.current === name) return;
+
+    syncedIdentityName.current = name;
+    void usersApi.updateMe({ full_name: name, share_full_name_with_team: true })
+      .then(updated => queryClient.setQueryData(["me"], updated))
+      .catch(() => notify("Microsoftアカウント名をチーム用プロフィールに同期できませんでした"));
+  }, [authReady, identityDisplayName, isAuthenticated, me.data, me.isSuccess, notify, queryClient]);
   const { teams, teamDetail, teamMessages } = useTeamQueries({ isAuthenticated, authReady, selectedTeamId, isTalk: page === "talk" });
   const { notifications, invitations } = useNotificationQueries(isAuthenticated, page === "notifications");
   const { applications } = useApplicationQueries({ isAuthenticated, authReady });
@@ -258,7 +278,7 @@ export function useConnectedPage() {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "azure",
-        options: { scopes: "email", redirectTo: `${window.location.origin}/auth/callback` },
+        options: { scopes: "email profile", redirectTo: `${window.location.origin}/auth/callback` },
       });
       if (!error) return;
       setAuthError("ログインを開始できませんでした。もう一度お試しください。");
