@@ -3,12 +3,12 @@
 import { ApiError,sparkApi } from "@/lib/api";
 import type { Idea } from "@/lib/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft,Bell,Bookmark,Check,ChevronDown,ChevronRight,Heart,Home,Image as ImageIcon,Megaphone,MessageCircle,Pencil,Plus,RefreshCw,Reply,Search,Send,Sparkles,Trash2,Upload,UserRound,UserRoundPlus,UsersRound,X } from "lucide-react";
+import { ArrowLeft,Bell,Bookmark,Check,ChevronDown,ChevronRight,Heart,Home,Image as ImageIcon,Megaphone,MessageCircle,Pencil,Plus,RefreshCw,Reply,Search,Send,Sparkles,Trash2,Upload,UserRound,UserRoundMinus,UserRoundPlus,UsersRound,X } from "lucide-react";
 import { useEffect,useId,useLayoutEffect,useRef,useState } from "react";
 
 export const anonymousAvatarPalette = ["#4F46E5", "#0F766E", "#BE185D", "#B45309", "#7C3AED", "#047857", "#0369A1", "#A21CAF"];
 const iconComponents = {
-  home: Home, search: Search, plus: Plus, group: UsersRound, bell: Bell, reply: Reply, addUser: UserRoundPlus, back: ArrowLeft,
+  home: Home, search: Search, plus: Plus, group: UsersRound, bell: Bell, reply: Reply, addUser: UserRoundPlus, removeUser: UserRoundMinus, back: ArrowLeft,
   send: Send, chat: MessageCircle, bookmark: Bookmark, heart: Heart, photo: ImageIcon, upload: Upload, spark: Sparkles, close: X, check: Check, edit: Pencil, trash: Trash2,
   chevronDown: ChevronDown, chevronRight: ChevronRight, refresh: RefreshCw, megaphone: Megaphone,
 } as const;
@@ -166,8 +166,9 @@ export function LoadingState({ children }: { children: React.ReactNode }) {
   return <p className="loading-state">{children}</p>;
 }
 
-export function FeedCard({ idea, onOpen, onDirectReply, onLike, onSave, onEdit, onDelete, currentUserId, ownSkill }: {
+export function FeedCard({ idea, onOpen, onDirectReply, onLike, onSave, onEdit, onDelete, onCloseRecruitment, closeRecruitmentPending, currentUserId, ownSkill }: {
   idea: Idea; onOpen: () => void; onDirectReply: () => void; onLike: () => void; onSave: () => void; onEdit?: () => void; onDelete?: () => void;
+  onCloseRecruitment?: () => void; closeRecruitmentPending?: boolean;
   currentUserId?: string; ownSkill?: string;
 }) {
   const own = Boolean(currentUserId && currentUserId === idea.author_public_id);
@@ -187,6 +188,10 @@ export function FeedCard({ idea, onOpen, onDirectReply, onLike, onSave, onEdit, 
         <button className="metric-button owner-post-action delete-post-action" onClick={event => { event.stopPropagation(); onDelete?.(); }} aria-label="投稿を削除"><Icon name="trash" size={16}/>削除</button>
       </> : <button className={`metric-button ${idea.is_bookmarked ? "saved" : ""}`} onClick={event => { event.stopPropagation(); if (!idea.is_bookmarked) replayActionAnimation(event.currentTarget); onSave(); }} aria-label="保存" aria-pressed={idea.is_bookmarked}><span className="action-icon action-icon-save" onAnimationEnd={event => event.currentTarget.classList.remove("is-pop")}><Icon name="bookmark" size={17} filled={idea.is_bookmarked}/></span>{idea.is_bookmarked ? "保存済み" : "保存"}</button>}
     </div>
+    {own && idea.status === "recruiting" && onCloseRecruitment && <button className="primary-button detail-join recruitment-close-button"
+      type="button" disabled={closeRecruitmentPending} onClick={event => { event.stopPropagation(); onCloseRecruitment(); }}>
+      募集を終了する
+    </button>}
   </article>;
 }
 

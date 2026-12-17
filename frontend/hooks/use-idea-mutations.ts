@@ -23,6 +23,11 @@ export function useIdeaMutations({ title, description, draftTags, selectedImages
     onSuccess: async () => { await invalidateIdeas(); setEditingIdea(null); notify("投稿を更新しました"); },
     onError: error => notify(errorMessage(error)),
   });
+  const closeRecruitmentMutation = useMutation({
+    mutationFn: (ideaId: string) => ideasApi.closeRecruitment(ideaId),
+    onSuccess: async () => { await invalidateIdeas(); notify("募集を終了しました"); },
+    onError: error => notify(errorMessage(error)),
+  });
   const deleteIdeaMutation = useMutation({
     mutationFn: ({ ideaId }: { ideaId: string; returnHome: boolean }) => ideasApi.deleteIdea(ideaId),
     onSuccess: async (_result, variables) => {
@@ -64,5 +69,5 @@ export function useIdeaMutations({ title, description, draftTags, selectedImages
     },
     onError: error => notify(errorMessage(error)),
   });
-  return { likeMutation, saveMutation, updateIdeaMutation, deleteIdeaMutation, createIdeaMutation };
+  return { likeMutation, saveMutation, updateIdeaMutation, closeRecruitmentMutation, deleteIdeaMutation, createIdeaMutation };
 }
