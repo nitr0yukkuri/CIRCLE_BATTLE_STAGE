@@ -6,8 +6,8 @@ import { proposalRepliesQuery, proposalsQuery } from "@/lib/queries/ideas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Dispatch, SetStateAction } from "react";
 
-export function useProposalMutations({ selectedIdeaId, setReply, setReplyingTo, setReplyMention, notify }: {
-  selectedIdeaId: string; setReply: Dispatch<SetStateAction<string>>; setReplyingTo: Dispatch<SetStateAction<string>>;
+export function useProposalMutations({ setReply, setReplyingTo, setReplyMention, notify }: {
+  setReply: Dispatch<SetStateAction<string>>; setReplyingTo: Dispatch<SetStateAction<string>>;
   setReplyMention: Dispatch<SetStateAction<string>>; notify: (message: string) => void;
 }) {
   const queryClient = useQueryClient();
@@ -30,11 +30,6 @@ export function useProposalMutations({ selectedIdeaId, setReply, setReplyingTo, 
       await queryClient.invalidateQueries({ queryKey: ["ideas"] });
       notify("返信を削除しました");
     },
-    onError: error => notify(errorMessage(error)),
-  });
-  const adoptMutation = useMutation({
-    mutationFn: (proposalId: string) => proposalsApi.adoptProposal(proposalId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["ideas", selectedIdeaId, "proposals"] }),
     onError: error => notify(errorMessage(error)),
   });
   const sendProposalInvitationMutation = useMutation({
@@ -63,5 +58,5 @@ export function useProposalMutations({ selectedIdeaId, setReply, setReplyingTo, 
     },
     onError: error => notify(errorMessage(error)),
   });
-  return { proposalMutation, deleteProposalMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation };
+  return { proposalMutation, deleteProposalMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation };
 }

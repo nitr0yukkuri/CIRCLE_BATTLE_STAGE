@@ -24,7 +24,7 @@ import type { CSSProperties } from "react";
 export default function ConnectedPage() {
   const state = useConnectedPage();
   const { shellRef, keyboardOffset } = useMobileInput();
-  const { page, pageTransition, selectedTeamId, isAuthenticated, reply, setReply, replyMention, chatInput, setChatInput, showTeamMembers, setShowTeamMembers, showDraftList, setShowDraftList, toast, teamMembersToggleRef, teamMembersPopoverRef, navigate, goBack, focusReplyInput, me, teamDetail, createIdeaMutation, proposalMutation, messageMutation, submitReply, handleReplyKeyDown, submitMessage, activeIdea, replyTarget, replyColors, ownName, teamName, nav, isTeamScreen, bottomHidden, pageTitle, editingIdea, closeEditingIdea, updateIdeaMutation } = state;
+  const { page, pageTransition, selectedTeamId, isAuthenticated, reply, setReply, replyMention, chatInput, setChatInput, showTeamMembers, setShowTeamMembers, showDraftList, setShowDraftList, toast, teamMembersToggleRef, teamMembersPopoverRef, navigate, goBack, focusReplyInput, me, teamDetail, createIdeaMutation, proposalMutation, messageMutation, submitReply, handleReplyKeyDown, submitMessage, activeIdea, replyTarget, replyColors, ownName, teamName, nav, isTeamScreen, bottomHidden, pageTitle, pullDistance, isRefreshing, editingIdea, closeEditingIdea, updateIdeaMutation } = state;
   if (page === "login") return <LoginScreen state={state}/>;
   return <main className="viewport"><section ref={shellRef} style={{ "--keyboard-offset": `${keyboardOffset}px` } as CSSProperties} className={`app-shell ${pageTransition ? `page-transition-${pageTransition}` : ""} ${keyboardOffset > 0 ? "keyboard-open" : ""}`}>
     {isTeamScreen ? <header className="topbar team-topbar talk-topbar">
@@ -48,6 +48,9 @@ export default function ConnectedPage() {
     {isTeamScreen && <Tabs className="team-tabs" items={["トーク", "アイデア詳細", "まとめ"]} selected={page === "talk" ? "トーク" : page === "teamIdea" ? "アイデア詳細" : "まとめ"}
       onSelect={value => navigate(value === "トーク" ? "talk" : value === "アイデア詳細" ? "teamIdea" : "summary", { team: selectedTeamId }, true)}/>}
     <div ref={state.screenScrollRef} className={`screen-scroll ${page === "post" ? "scroll-post" : ""} ${page === "talk" ? "scroll-chat" : ""} ${page === "teamIdea" ? "scroll-team-idea" : ""} ${page === "summary" ? "scroll-summary" : ""} ${page === "detail" ? "scroll-detail" : ""} ${["account", "myIdeas", "saved", "applications"].includes(page) ? "scroll-account" : ""} ${page === "userProfile" ? "scroll-profile" : ""}`} key={page}>
+      {(page === "home" || page === "search") && <div className={`pull-refresh-indicator ${isRefreshing ? "is-refreshing" : ""}`} style={{ height: `${isRefreshing ? 42 : pullDistance}px` }} role="status" aria-live="polite" aria-label={isRefreshing ? "更新中" : undefined} aria-hidden={!isRefreshing}>
+        <span style={{ transform: isRefreshing ? undefined : `rotate(${pullDistance * 6}deg)` }}><Icon name="refresh" size={16}/></span>
+      </div>}
       {page === "home" && <HomeScreen state={state}/>}
 
       {page === "search" && <SearchScreen state={state}/>}

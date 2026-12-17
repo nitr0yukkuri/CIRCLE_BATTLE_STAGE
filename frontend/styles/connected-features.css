@@ -18,6 +18,7 @@
 .application-row .decline-button { flex: 0 0 auto; }
 .proposal-actions { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
 .proposal-actions .reply-action { width: auto; font-size: 12px; }
+.proposal-actions .delete-post-action { gap: 4px; font-size: 12px !important; }
 .reply-card-nested .proposal-actions .reply-action { font-size: 11px; }
 .proposal-thread { display: grid; gap: 9px; margin-top: 10px; padding: 10px; border-left: 2px solid #e6e8ed; }
 .proposal-thread > small { color: #838790; font-size: 10px; }
@@ -33,6 +34,11 @@
 .owner-post-action { gap: 4px !important; color: #60656d !important; font-size: 14px !important; white-space: nowrap; }
 .idea-actions .metric-button { font-size: 14px; }
 .idea-actions .owner-post-action { font-size: 13px !important; }
+.recruitment-close-button { border: 1px solid #b7bbc2; background: white; color: #4f535a; box-shadow: none; }
+.idea-card .recruitment-close-button { margin-top: 10px; }
+.detail-card .recruitment-close-button { margin-top: 0; }
+.recruitment-close-button:hover:not(:disabled) { border-color: #8d929b; background: #f7f8f9; color: #292b30; }
+.recruitment-close-button:disabled { border-color: #e2e4e7; background: #f1f2f4; color: #858991; box-shadow: none; cursor: wait; transform: none; }
 .delete-post-action { color: #a54e54 !important; }
 .idea-edit-page { position: absolute; z-index: 12; inset: 0; background: var(--surface); }
 .idea-edit-page .edit-idea-scroll { bottom: 0; padding: 10px 17px 24px; }
@@ -51,8 +57,6 @@
 .restored-reply-actions { margin-top: 0; }
 .search-more { display: block; margin: 14px auto 0; }
 .reply-invite-action { color: #777c84 !important; font-weight: 400; }
-.reply-invite-action.is-sent { border: 1px solid #171719; border-radius: 8px; padding: 3px 6px; color: #171719 !important; background: white; }
-.reply-invite-action.is-sent:hover { background: #f0f0f2; }
 .reply-invite-composer { display: grid; gap: 8px; margin-top: 9px; padding: 10px; border: 1px solid #e1e3e6; border-radius: 12px; background: #fafafa; }
 .reply-invite-composer label { display: grid; gap: 6px; color: #555a62; font-size: 12px; font-weight: 600; }
 .reply-invite-composer textarea { width: 100%; min-height: 58px; resize: vertical; padding: 8px 10px; border: 1px solid #dfe2e6; border-radius: 9px; outline: none; background: white; color: #292b30; font-size: 13px; font-weight: 400; line-height: 1.5; }

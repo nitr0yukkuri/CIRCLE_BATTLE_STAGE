@@ -11,6 +11,17 @@ function requestMyIdeas(cursor: string | null = null, limit = 20) {
   return request<Page<Idea>>(`/api/ideas/mine/list?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
 }
 
+async function requestAllMyIdeas() {
+  const ideas: Idea[] = [];
+  let cursor: string | null = null;
+  do {
+    const page = await requestMyIdeas(cursor, 100);
+    ideas.push(...page.items);
+    cursor = page.next_cursor;
+  } while (cursor);
+  return ideas;
+}
+
 export const ideasApi = {
   feed: (sort: "recommended" | "new" = "recommended") => request<Page<Idea>>(`/api/ideas/feed?sort=${sort}`),
   tagFeed: (cursor: string | null) => request<Page<Idea>>(`/api/ideas/feed?sort=recommended&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`),
@@ -18,16 +29,8 @@ export const ideasApi = {
     request<Page<Idea>>(`/api/ideas/search?q=${encodeURIComponent(query)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`),
   idea: (id: string) => request<Idea>(`/api/ideas/${encodeURIComponent(id)}`),
   myIdeas: () => requestMyIdeas(),
-  myDrafts: async () => {
-    const ideas: Idea[] = [];
-    let cursor: string | null = null;
-    do {
-      const page = await requestMyIdeas(cursor, 100);
-      ideas.push(...page.items);
-      cursor = page.next_cursor;
-    } while (cursor);
-    return ideas.filter(idea => idea.status === "draft");
-  },
+  allMyIdeas: requestAllMyIdeas,
+  myDrafts: async () => (await requestAllMyIdeas()).filter(idea => idea.status === "draft"),
   bookmarks: () => request<Page<Idea>>("/api/me/bookmarks"),
   createIdea: (input: { title: string; description: string; tags: string[]; status: "draft" | "recruiting"; max_members: number }) =>
     request<Idea>("/api/ideas", "POST", input),
@@ -35,6 +38,7 @@ export const ideasApi = {
     request<Idea>(`/api/ideas/${id}`, "PATCH", input),
   updateIdea: (id: string, input: { title: string; description: string; tags: string[] }) =>
     request<Idea>(`/api/ideas/${id}`, "PATCH", input),
+  closeRecruitment: (id: string) => request<Idea>(`/api/ideas/${id}`, "PATCH", { status: "closed" }),
   deleteIdea: (id: string) => request<void>(`/api/ideas/${id}`, "DELETE"),
   publishIdea: (ideaId: string) => request<Idea>(`/api/ideas/${ideaId}`, "PATCH", { status: "recruiting" }),
   createImageUploadTicket: (ideaId: string, contentType: string) =>

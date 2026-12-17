@@ -4,10 +4,10 @@ import type { Idea,Proposal,ProposalReply } from "@/lib/contracts";
 
 import { applicationComment,Avatar,displaySkill,EmptyState,Icon,IdeaImageGallery,ideaAvatarColor,LoadingState,relativeTime,replayActionAnimation,TagList } from "./core";
 
-export function IdeaDetailView({ idea, replyCount, isOwner, ownSkill, applicationStatus, applicationPending, onLike, onSave, onJoin, onDirectReply, onOpenAuthor, onEdit, onDelete }: {
+export function IdeaDetailView({ idea, replyCount, isOwner, ownSkill, applicationStatus, applicationPending, onLike, onSave, onJoin, onDirectReply, onOpenAuthor, onEdit, onDelete, onCloseRecruitment, closeRecruitmentPending }: {
   idea: Idea; replyCount: number; isOwner: boolean; ownSkill?: string;
   applicationStatus?: string; applicationPending: boolean; onLike: () => void; onSave: () => void; onJoin: () => void; onDirectReply: () => void;
-  onOpenAuthor: () => void; onEdit?: () => void; onDelete?: () => void;
+  onOpenAuthor: () => void; onEdit?: () => void; onDelete?: () => void; onCloseRecruitment?: () => void; closeRecruitmentPending?: boolean;
 }) {
   const avatarColor = ideaAvatarColor(idea.id);
   const statusLabel = idea.status === "recruiting" ? "募集中" : idea.status === "draft" ? "下書き" : idea.status === "archived" ? "アーカイブ" : "募集終了";
@@ -32,6 +32,8 @@ export function IdeaDetailView({ idea, replyCount, isOwner, ownSkill, applicatio
           <button className="owner-post-action delete-post-action" aria-label="投稿を削除" onClick={onDelete}><Icon name="trash" size={17}/>削除</button>
         </> : <button className={idea.is_bookmarked ? "saved" : ""} aria-label="保存" aria-pressed={idea.is_bookmarked} onClick={event => { if (!idea.is_bookmarked) replayActionAnimation(event.currentTarget); onSave(); }}><span className="action-icon action-icon-save" onAnimationEnd={event => event.currentTarget.classList.remove("is-pop")}><Icon name="bookmark" size={18} filled={idea.is_bookmarked}/></span> {idea.is_bookmarked ? "保存済み" : "保存"}</button>}
       </div>
+      {isOwner && idea.status === "recruiting" && onCloseRecruitment && <button className="primary-button detail-join recruitment-close-button"
+        type="button" disabled={closeRecruitmentPending} onClick={onCloseRecruitment}>募集を終了する</button>}
       {!isOwner && (idea.status === "recruiting" || applicationStatus) && <button
         className={`primary-button detail-join ${applicationStatus === "pending" ? "invite-sent" : ""}`}
         disabled={applicationStatus === "approved" || applicationPending} onClick={onJoin}>
@@ -40,10 +42,17 @@ export function IdeaDetailView({ idea, replyCount, isOwner, ownSkill, applicatio
     </article>;
 }
 
-export function ApplicationCollection({ loading, applications, onOpen, onWithdraw }: { loading: boolean; applications: { id: string; idea_id: string; idea_title?: string; message: string; status: string }[]; onOpen: (id: string) => void; onWithdraw: (id: string) => void }) {
+export function ApplicationCollection({ loading, applications, sentInvitations, onOpen, onWithdraw, onCancelInvitation }: {
+  loading: boolean;
+  applications: { id: string; idea_id: string; idea_title?: string; message: string; status: string }[];
+  sentInvitations: { idea_id: string; idea_title: string; target_id: string; target_name: string; target_skill?: string }[];
+  onOpen: (id: string) => void;
+  onWithdraw: (id: string) => void;
+  onCancelInvitation: (ideaId: string, targetId: string) => void;
+}) {
   if (loading) return <LoadingState>保留中の申請を読み込んでいます…</LoadingState>;
-  const visibleApplications = applications.filter(application => application.status !== "approved");
-  if (!visibleApplications.length) return <EmptyState title="保留中の申請はありません" detail="承認された申請はここから消えます。気になるアイデアの詳細から参加を希望できます。"/>;
+  const visibleApplications = applications.filter(application => application.status === "pending");
+  if (!visibleApplications.length && !sentInvitations.length) return <EmptyState title="保留中の申請はありません" detail="気になるアイデアの詳細から参加を希望できます。"/>;
 
   return (
     <div className="application-list">
@@ -53,7 +62,39 @@ export function ApplicationCollection({ loading, applications, onOpen, onWithdra
         onOpen={onOpen}
         onWithdraw={onWithdraw}
       />)}
+      {sentInvitations.map(invitation => <SentProposalInvitationRow
+        key={`${invitation.idea_id}:${invitation.target_name}`}
+        invitation={invitation}
+        onOpen={onOpen}
+        onCancel={onCancelInvitation}
+      />)}
     </div>
+  );
+}
+
+function SentProposalInvitationRow({ invitation, onOpen, onCancel }: {
+  invitation: { idea_id: string; idea_title: string; target_id: string; target_skill?: string };
+  onOpen: (id: string) => void;
+  onCancel: (ideaId: string, targetId: string) => void;
+}) {
+  const recipient = `匿名ユーザー${invitation.target_skill ? `・${displaySkill(invitation.target_skill)}` : ""}を招待中`;
+  return (
+    <article className="application-row" tabIndex={0} aria-label={`${invitation.idea_title}の詳細を開く`}
+      onClick={event => {
+        if ((event.target as HTMLElement).closest(".decline-button")) return;
+        onOpen(invitation.idea_id);
+      }}
+      onKeyDown={event => {
+        if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        onOpen(invitation.idea_id);
+      }}>
+      <div className="application-row-copy">
+        <b>{invitation.idea_title}</b>
+        <span>{recipient}</span>
+      </div>
+      <button className="decline-button" onClick={event => { event.stopPropagation(); onCancel(invitation.idea_id, invitation.target_id); }}>取り消す</button>
+    </article>
   );
 }
 
@@ -63,11 +104,6 @@ function ApplicationRow({ application, onOpen, onWithdraw }: {
   onWithdraw: (id: string) => void;
 }) {
   const comment = applicationComment(application.message);
-  const status = application.status === "pending" ? "確認待ち"
-    : application.status === "approved" ? "承認済み"
-    : application.status === "rejected" ? "見送り"
-    : "取り消し済み";
-
   return (
     <article className="application-row" tabIndex={0} aria-label={`${application.idea_title ?? "アイデア"}の詳細を開く`}
       onClick={event => {
@@ -82,7 +118,7 @@ function ApplicationRow({ application, onOpen, onWithdraw }: {
       <div className="application-row-copy">
         <b>{application.idea_title ?? "アイデア"}</b>
         {comment && <span>{comment}</span>}
-        <small>{status}</small>
+        <small>確認待ち</small>
       </div>
       {application.status === "pending" && <button className="decline-button" onClick={event => { event.stopPropagation(); onWithdraw(application.id); }}>取り消す</button>}
     </article>
@@ -95,7 +131,7 @@ export type ProposalInvitationViewState = {
   sentMessage?: string;
 };
 
-export function ProposalThread({ proposal, replies, replyError, colors, ownName, ownSkill, onReply, onDelete, deletePending, invitations, onOpenInvitation, onChangeInvitationMessage, onSendInvitation, onCancelInvitation, onAdopt }: {
+export function ProposalThread({ proposal, replies, replyError, colors, ownName, ownSkill, onReply, onDelete, deletePending, invitations, onOpenInvitation, onChangeInvitationMessage, onSendInvitation, onCancelInvitation }: {
   proposal: Proposal; replies: ProposalReply[]; replyError: Error | null; colors: Map<string, string>;
   ownName?: string; ownSkill?: string; onReply: (mentionName?: string) => void;
   onDelete?: () => void;
@@ -105,7 +141,6 @@ export function ProposalThread({ proposal, replies, replyError, colors, ownName,
   onChangeInvitationMessage?: (targetId: string, message: string) => void;
   onSendInvitation?: (targetId: string) => void;
   onCancelInvitation?: (targetId: string) => void;
-  onAdopt?: () => void;
 }) {
   const own = proposal.author_name === ownName;
   const renderInvitationAction = (targetId: string, authorName: string) => {
@@ -114,7 +149,7 @@ export function ProposalThread({ proposal, replies, replyError, colors, ownName,
     if (!onOpenInvitation || authorName === ownName) return null;
     return <button className={`reply-action reply-invite-action ${inviteSent ? "is-sent" : ""}`} aria-expanded={invitation?.open ?? false}
       onClick={() => inviteSent ? onCancelInvitation?.(targetId) : onOpenInvitation(targetId)}>
-      {inviteSent ? "招待取り消し" : <><Icon name="addUser" size={13}/>招待する</>}
+      {inviteSent ? <><Icon name="removeUser" size={13}/>招待取り消し</> : <><Icon name="addUser" size={13}/>招待する</>}
     </button>;
   };
   const renderInvitationDetails = (targetId: string) => {
@@ -140,11 +175,8 @@ export function ProposalThread({ proposal, replies, replyError, colors, ownName,
         <div className="proposal-actions restored-reply-actions">
           <button className="reply-action" onClick={() => onReply(proposal.author_name)}><Icon name="chat" size={15}/>返信</button>
           {onDelete && <button type="button" className="reply-action owner-post-action delete-post-action"
-            onClick={onDelete} disabled={deletePending} aria-label="返信を削除"><Icon name="trash" size={17}/>削除</button>}
+            onClick={onDelete} disabled={deletePending} aria-label="返信を削除"><Icon name="trash" size={15}/>削除</button>}
           {renderInvitationAction(proposal.id, proposal.author_name)}
-          {onAdopt && <button className="reply-action" disabled={Boolean(proposal.adopted_at)} onClick={onAdopt}>
-            {proposal.adopted_at ? "採用済み" : "採用する"}
-          </button>}
         </div>
         {renderInvitationDetails(proposal.id)}
       </div>

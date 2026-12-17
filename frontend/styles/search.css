@@ -13,6 +13,10 @@
 .result-row b { color: var(--ink); font-size: 15px; }
 .result-row button { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; white-space: nowrap; border: 0; background: transparent; color: #5f636a; font-size: 13px; }
 .search-results { gap: 12px; }
+.pull-refresh-indicator { display: flex; align-items: center; justify-content: center; overflow: hidden; color: #777c84; transition: height 120ms ease; }
+.pull-refresh-indicator > span { display: grid; place-items: center; transition: transform 80ms linear; }
+.pull-refresh-indicator.is-refreshing > span { animation: pull-refresh-spin 900ms linear infinite; }
+@keyframes pull-refresh-spin { to { transform: rotate(360deg); } }
 .empty-state { min-height: 190px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #777b83; text-align: center; }
 .empty-state > span { font-size: 37px; margin-bottom: 8px; }
 .empty-state b { color: #303237; font-size: 16px; }
