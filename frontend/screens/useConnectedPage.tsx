@@ -26,6 +26,20 @@ import { useScreenScroll } from "@/hooks/use-screen-scroll";
 
 type AppPage = "home" | "search" | "post" | "notifications" | "groups" | "account" | "detail" | "talk" | "teamIdea" | "summary" | "userProfile" | "myIdeas" | "saved" | "applications" | "login";
 
+function getIdentityDisplayName(userMetadata: Record<string, unknown> | undefined): string | undefined {
+  if (!userMetadata) return undefined;
+
+  for (const key of ["full_name", "name", "display_name"]) {
+    const value = userMetadata[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+
+  const givenName = typeof userMetadata.given_name === "string" ? userMetadata.given_name.trim() : "";
+  const familyName = typeof userMetadata.family_name === "string" ? userMetadata.family_name.trim() : "";
+  const combinedName = [givenName, familyName].filter(Boolean).join(" ");
+  return combinedName || undefined;
+}
+
 const BACK_NAVIGABLE_PAGES = new Set<AppPage>([
   "account", "applications", "detail", "myIdeas", "saved", "summary", "talk", "teamIdea", "userProfile",
 ]);
@@ -39,6 +53,7 @@ export function useConnectedPage() {
   const [selectedTeamId, setSelectedTeamId] = useState("");
   const [selectedProfileId, setSelectedProfileId] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [identityDisplayName, setIdentityDisplayName] = useState<string | undefined>();
   const [authReady, setAuthReady] = useState(false);
   const [authPending, setAuthPending] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -98,14 +113,23 @@ export function useConnectedPage() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { setAuthReady(true); return; }
     let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) { setIsAuthenticated(Boolean(session?.user)); setAuthReady(true); }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (active) {
+        if (event === "SIGNED_OUT") queryClient.clear();
+        setIsAuthenticated(Boolean(session?.user));
+        setIdentityDisplayName(getIdentityDisplayName(session?.user?.user_metadata));
+        setAuthReady(true);
+      }
     });
     void supabase.auth.getUser().then(({ data }) => {
-      if (active) { setIsAuthenticated(Boolean(data.user)); setAuthReady(true); }
+      if (active) {
+        setIsAuthenticated(Boolean(data.user));
+        setIdentityDisplayName(getIdentityDisplayName(data.user?.user_metadata));
+        setAuthReady(true);
+      }
     }).catch(() => { if (active) setAuthReady(true); });
     return () => { active = false; subscription.unsubscribe(); if (toastTimer.current) clearTimeout(toastTimer.current); };
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     readRoute();
@@ -353,7 +377,7 @@ export function useConnectedPage() {
   const bottomHidden = isTeamScreen || ["detail", "account", "myIdeas", "saved", "applications", "userProfile"].includes(page);
 
   const pageTitle = page === "home" ? "ホーム" : page === "search" ? "検索" : page === "post" ? "アイデアを投稿" : page === "notifications" ? "通知" : page === "groups" ? "グループ" : page === "account" ? "アカウント" : page === "detail" ? "詳細" : isTeamScreen ? teamName : page === "userProfile" ? "ユーザー" : page === "myIdeas" ? "自分の投稿" : page === "applications" ? "保留中の申請" : "保存した投稿";
-  return { page, pageTransition, screenScrollRef, selectedTeamId, isAuthenticated, authReady, authPending, authError, homeTab, selectHomeTab, query, setQuery, groupQuery, setGroupQuery, selectedTags, title, setTitle, description, setDescription, draftTags, setDraftTags, selectedImages, setSelectedImages, savedDraftId, activeDraft, showDraftList, setShowDraftList, restoreDraft, editingIdea, setEditingIdea, closeEditingIdea, updateIdeaMutation, reply, setReply, replyMention, chatInput, setChatInput, showTeamMembers, setShowTeamMembers, toast, fileRef, teamMembersToggleRef, teamMembersPopoverRef, notify, navigate, goBack, focusReplyInput, toggleTag, feedQuery, hasSearchCriteria, searchState, detailQuery, proposals, proposalItems, threadQueries, myIdeas, savedIdeas, me, skills, ownSkill, skillMutation, teams, teamDetail, teamMessages, notifications, invitations, publicProfile, applications, createIdeaMutation, applyMutation, withdrawApplicationMutation, approveApplicationMutation, rejectApplicationMutation, proposalMutation, deleteProposalMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation, messageMutation, summaryMutation, summaryConsentMutation, invitationMutation, notificationReadMutation, deleteIdeaMutation, signInWithMicrosoft, signOut, submitIdea, saveIdea, selectImages, submitReply, startReply, handleReplyKeyDown, submitMessage, openIdeaById, openTeam, handleLike, handleSave, handleEditIdea, handleDeleteIdea, handleJoin, homeIdeas, searchResults, activeIdea, replyTarget, replyColors, ownName, activeApplication, renderFeed, teamMember, profileSkills, teamName, messages, notificationItems, invitationItems, homeTabs, nav, isTeamScreen, bottomHidden, pageTitle };
+  return { page, pageTransition, screenScrollRef, selectedTeamId, isAuthenticated, identityDisplayName, authReady, authPending, authError, homeTab, selectHomeTab, query, setQuery, groupQuery, setGroupQuery, selectedTags, title, setTitle, description, setDescription, draftTags, setDraftTags, selectedImages, setSelectedImages, savedDraftId, activeDraft, showDraftList, setShowDraftList, restoreDraft, editingIdea, setEditingIdea, closeEditingIdea, updateIdeaMutation, reply, setReply, replyMention, chatInput, setChatInput, showTeamMembers, setShowTeamMembers, toast, fileRef, teamMembersToggleRef, teamMembersPopoverRef, notify, navigate, goBack, focusReplyInput, toggleTag, feedQuery, hasSearchCriteria, searchState, detailQuery, proposals, proposalItems, threadQueries, myIdeas, savedIdeas, me, skills, ownSkill, skillMutation, teams, teamDetail, teamMessages, notifications, invitations, publicProfile, applications, createIdeaMutation, applyMutation, withdrawApplicationMutation, approveApplicationMutation, rejectApplicationMutation, proposalMutation, deleteProposalMutation, adoptMutation, sendProposalInvitationMutation, cancelProposalInvitationMutation, messageMutation, summaryMutation, summaryConsentMutation, invitationMutation, notificationReadMutation, deleteIdeaMutation, signInWithMicrosoft, signOut, submitIdea, saveIdea, selectImages, submitReply, startReply, handleReplyKeyDown, submitMessage, openIdeaById, openTeam, handleLike, handleSave, handleEditIdea, handleDeleteIdea, handleJoin, homeIdeas, searchResults, activeIdea, replyTarget, replyColors, ownName, activeApplication, renderFeed, teamMember, profileSkills, teamName, messages, notificationItems, invitationItems, homeTabs, nav, isTeamScreen, bottomHidden, pageTitle };
 }
 
 export type ConnectedPageState = ReturnType<typeof useConnectedPage>;
