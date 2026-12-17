@@ -312,7 +312,9 @@ def update_skills(
         slug=name.casefold().replace(" ","-")
         if not slug or len(slug)>100:
             raise HTTPException(status_code=422,detail="Invalid skill name")
-        row=connection.execute("insert into public.skills(name,slug) values (%s,%s) on conflict do nothing returning id",(name,slug)).fetchone()
+        row=connection.execute("select id from public.skills where name=%s",(name,)).fetchone()
+        if row is None:
+            row=connection.execute("insert into public.skills(name,slug) values (%s,%s) on conflict do nothing returning id",(name,slug)).fetchone()
         if row is None:
             row=connection.execute("select id from public.skills where name=%s",(name,)).fetchone()
         if row is None:
