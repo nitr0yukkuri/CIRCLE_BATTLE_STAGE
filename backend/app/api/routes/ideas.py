@@ -117,6 +117,8 @@ _HIDE_OWN_AND_JOINED_TEAM_IDEAS = """
 """
 
 
+_DIVERSITY_RERANK_LIMIT = 100
+
 def _select_public_ideas(connection: Connection, user_id: UUID | None, limit: int = 5000) -> list[dict]:
     block_sql = (
         "(%s::uuid is null or i.author_id=%s or not exists (select 1 from public.blocks b "
@@ -209,7 +211,7 @@ def _recommended_order(
     max_interest = max((sum(interests.get(tag.lower(), 0) for tag in row["tags"]) for row in rows), default=0)
     max_popularity = max((row["likes"] + row["proposals"] * 0.5 for row in rows), default=0)
     now = datetime.now(timezone.utc)
-    remaining: list[dict] = []
+    ranked: list[dict] = []
     for row in rows:
         tag_score = sum(interests.get(tag.lower(), 0) for tag in row["tags"])
         personal_score = (
@@ -225,26 +227,46 @@ def _recommended_order(
             + 0.15 / (1 + age_days / 30)
             + 0.10 * (1 if row["status"] == "recruiting" else 0)
         )
-        remaining.append(row)
+        ranked.append(row)
 
+    ranked.sort(
+        key=lambda row: (
+            row["_base_score"],
+            row["published_at"] or row["created_at"],
+            row["id"],
+        ),
+        reverse=True,
+    )
+
+    # Greedy diversity ordering over all 5,000 possible rows is quadratic.
+    # Re-rank only leading candidates; keep the remaining rows score-sorted.
+    candidate_count = min(len(ranked), _DIVERSITY_RERANK_LIMIT)
+    remaining = ranked[:candidate_count]
     ordered: list[dict] = []
     shown_tags: dict[str, int] = {}
-    while remaining:
-        best = max(
-            remaining,
-            key=lambda row: (
-                row["_base_score"]
-                + 0.10 * max((1 / (1 + shown_tags.get(tag.lower(), 0)) for tag in row["tags"]), default=1),
-                row["published_at"] or row["created_at"],
-                row["id"],
+    for _ in range(candidate_count):
+        best_index = max(
+            range(len(remaining)),
+            key=lambda index: (
+                remaining[index]["_base_score"]
+                + 0.10
+                * max(
+                    (1 / (1 + shown_tags.get(tag.lower(), 0)) for tag in remaining[index]["tags"]),
+                    default=1,
+                ),
+                remaining[index]["published_at"] or remaining[index]["created_at"],
+                remaining[index]["id"],
             ),
         )
-        remaining.remove(best)
+        best = remaining.pop(best_index)
         for tag in best["tags"]:
             key = tag.lower()
             shown_tags[key] = shown_tags.get(key, 0) + 1
-        best.pop("_base_score", None)
         ordered.append(best)
+
+    ordered.extend(ranked[candidate_count:])
+    for row in ordered:
+        row.pop("_base_score", None)
     return ordered
 
 
