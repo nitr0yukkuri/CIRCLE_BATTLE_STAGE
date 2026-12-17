@@ -135,10 +135,14 @@ def _message_rows(connection: Connection, team_id: UUID, before: dict | None, li
         boundary = (before["created_at"], before["id"])
     return connection.execute(
         """
-        select m.id::text as id,p.public_id::text as sender_public_id,p.anonymous_name as sender_name,
+        select m.id::text as id,p.public_id::text as sender_public_id,
+               coalesce(case when t.status='active' and pp.share_full_name_with_team
+                             then nullif(btrim(pp.full_name),'') end,p.anonymous_name) as sender_name,
                case when m.deleted_at is null then m.body else 'メッセージを削除しました' end as body,
                m.created_at,m.edited_at,(m.deleted_at is not null) as deleted
         from public.messages m join public.profiles p on p.user_id=m.sender_id
+        join public.teams t on t.id=m.team_id
+        left join public.private_profiles pp on pp.user_id=m.sender_id
         where m.team_id=%s and (%s::timestamptz is null or (m.created_at,m.id)<(%s::timestamptz,%s::uuid))
         order by m.created_at desc,m.id desc limit %s
         """,
@@ -192,12 +196,22 @@ def send_message(
     else:
         row = connection.execute("insert into public.messages(team_id,sender_id,body) values (%s,%s,%s) returning id::text,created_at,edited_at,deleted_at,body", (team_id,user.id,body.body.strip())).fetchone()
         created = True
-    sender = connection.execute("select public_id::text,anonymous_name from public.profiles where user_id=%s", (user.id,)).fetchone()
+    sender = connection.execute(
+        """
+        select p.public_id::text,p.anonymous_name,
+               coalesce(case when t.status='active' and pp.share_full_name_with_team
+                             then nullif(btrim(pp.full_name),'') end,p.anonymous_name) as sender_name
+        from public.profiles p join public.teams t on t.id=%s
+        left join public.private_profiles pp on pp.user_id=p.user_id
+        where p.user_id=%s
+        """,
+        (team_id,user.id),
+    ).fetchone()
     if created:
         recipients = connection.execute("select user_id from public.team_members where team_id=%s and left_at is null and user_id<>%s", (team_id,user.id)).fetchall()
         for recipient in recipients:
             enqueue_notification(connection,user_id=str(recipient["user_id"]),kind="chat_message",title="新しい返信があります",body=f"{sender['anonymous_name']}さんがチームにメッセージを送信しました。",reference_type="team",reference_id=str(team_id))
-    return {"id":row["id"],"sender_public_id":sender["public_id"],"sender_name":sender["anonymous_name"],"body":row["body"],"created_at":row["created_at"],"edited_at":row["edited_at"],"deleted":row["deleted_at"] is not None}
+    return {"id":row["id"],"sender_public_id":sender["public_id"],"sender_name":sender["sender_name"],"body":row["body"],"created_at":row["created_at"],"edited_at":row["edited_at"],"deleted":row["deleted_at"] is not None}
 
 
 @router.patch("/messages/{message_id}", response_model=MessageResponse)
@@ -216,8 +230,18 @@ def edit_message(
     if row["deleted_at"] is not None:
         raise HTTPException(status_code=409, detail="Deleted messages cannot be edited")
     updated = connection.execute("update public.messages set body=%s,edited_at=now() where id=%s returning id::text,team_id,sender_id,body,created_at,edited_at,deleted_at", (body.body.strip(),message_id)).fetchone()
-    sender = connection.execute("select public_id::text,anonymous_name from public.profiles where user_id=%s", (user.id,)).fetchone()
-    return {"id":updated["id"],"sender_public_id":sender["public_id"],"sender_name":sender["anonymous_name"],"body":updated["body"],"created_at":updated["created_at"],"edited_at":updated["edited_at"],"deleted":False}
+    sender = connection.execute(
+        """
+        select p.public_id::text,p.anonymous_name,
+               coalesce(case when t.status='active' and pp.share_full_name_with_team
+                             then nullif(btrim(pp.full_name),'') end,p.anonymous_name) as sender_name
+        from public.profiles p join public.teams t on t.id=%s
+        left join public.private_profiles pp on pp.user_id=p.user_id
+        where p.user_id=%s
+        """,
+        (updated["team_id"],user.id),
+    ).fetchone()
+    return {"id":updated["id"],"sender_public_id":sender["public_id"],"sender_name":sender["sender_name"],"body":updated["body"],"created_at":updated["created_at"],"edited_at":updated["edited_at"],"deleted":False}
 
 
 @router.delete("/messages/{message_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -243,7 +267,16 @@ def list_decisions(
 ) -> list[dict]:
     _require_team_member(connection,team_id,user.id,active=False)
     return connection.execute(
-        "select d.id::text,d.title,d.body,d.status,p.public_id::text as author_public_id,p.anonymous_name as author_name,d.created_at,d.updated_at from public.decisions d join public.profiles p on p.user_id=d.author_id where d.team_id=%s order by d.created_at desc",
+        """
+        select d.id::text,d.title,d.body,d.status,p.public_id::text as author_public_id,
+               coalesce(case when t.status='active' and pp.share_full_name_with_team
+                             then nullif(btrim(pp.full_name),'') end,p.anonymous_name) as author_name,
+               d.created_at,d.updated_at
+        from public.decisions d join public.profiles p on p.user_id=d.author_id
+        join public.teams t on t.id=d.team_id
+        left join public.private_profiles pp on pp.user_id=d.author_id
+        where d.team_id=%s order by d.created_at desc
+        """,
         (team_id,),
     ).fetchall()
 
@@ -259,8 +292,18 @@ def create_decision(
     if body.status not in ("undecided","decided"):
         raise HTTPException(status_code=422,detail="Invalid decision status")
     row=connection.execute("insert into public.decisions(team_id,author_id,title,body,status) values (%s,%s,%s,%s,%s) returning id::text,title,body,status,created_at,updated_at",(team_id,user.id,body.title.strip(),body.body.strip(),body.status)).fetchone()
-    author=connection.execute("select public_id::text,anonymous_name from public.profiles where user_id=%s",(user.id,)).fetchone()
-    return {**row,"author_public_id":author["public_id"],"author_name":author["anonymous_name"]}
+    author=connection.execute(
+        """
+        select p.public_id::text,p.anonymous_name,
+               coalesce(case when t.status='active' and pp.share_full_name_with_team
+                             then nullif(btrim(pp.full_name),'') end,p.anonymous_name) as author_name
+        from public.profiles p join public.teams t on t.id=%s
+        left join public.private_profiles pp on pp.user_id=p.user_id
+        where p.user_id=%s
+        """,
+        (team_id,user.id),
+    ).fetchone()
+    return {**row,"author_public_id":author["public_id"],"author_name":author["author_name"]}
 
 
 @router.patch("/decisions/{decision_id}", response_model=DecisionResponse)
@@ -286,7 +329,19 @@ def update_decision(
     if fields:
         values.append(decision_id)
         connection.execute(f"update public.decisions set {', '.join(fields)},updated_at=now() where id=%s",tuple(values))
-    row=connection.execute("select d.id::text,d.title,d.body,d.status,p.public_id::text as author_public_id,p.anonymous_name as author_name,d.created_at,d.updated_at from public.decisions d join public.profiles p on p.user_id=d.author_id where d.id=%s",(decision_id,)).fetchone()
+    row=connection.execute(
+        """
+        select d.id::text,d.title,d.body,d.status,p.public_id::text as author_public_id,
+               coalesce(case when t.status='active' and pp.share_full_name_with_team
+                             then nullif(btrim(pp.full_name),'') end,p.anonymous_name) as author_name,
+               d.created_at,d.updated_at
+        from public.decisions d join public.profiles p on p.user_id=d.author_id
+        join public.teams t on t.id=d.team_id
+        left join public.private_profiles pp on pp.user_id=d.author_id
+        where d.id=%s
+        """,
+        (decision_id,),
+    ).fetchone()
     return row
 
 
