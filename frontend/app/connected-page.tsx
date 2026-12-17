@@ -18,12 +18,15 @@ import { TalkScreen } from "@/screens/TalkScreen";
 import { TeamIdeaScreen } from "@/screens/TeamIdeaScreen";
 import { useConnectedPage } from "@/screens/useConnectedPage";
 import { UserProfileScreen } from "@/screens/UserProfileScreen";
+import { useMobileInput } from "@/hooks/use-mobile-input";
+import type { CSSProperties } from "react";
 
 export default function ConnectedPage() {
   const state = useConnectedPage();
+  const { shellRef, keyboardOffset } = useMobileInput();
   const { page, pageTransition, selectedTeamId, isAuthenticated, reply, setReply, replyMention, chatInput, setChatInput, showTeamMembers, setShowTeamMembers, showDraftList, setShowDraftList, toast, teamMembersToggleRef, teamMembersPopoverRef, navigate, goBack, focusReplyInput, me, teamDetail, createIdeaMutation, proposalMutation, messageMutation, submitReply, handleReplyKeyDown, submitMessage, activeIdea, replyTarget, replyColors, ownName, teamName, nav, isTeamScreen, bottomHidden, pageTitle, editingIdea, closeEditingIdea, updateIdeaMutation } = state;
   if (page === "login") return <LoginScreen state={state}/>;
-  return <main className="viewport"><section className={`app-shell ${pageTransition ? `page-transition-${pageTransition}` : ""}`}>
+  return <main className="viewport"><section ref={shellRef} style={{ "--keyboard-offset": `${keyboardOffset}px` } as CSSProperties} className={`app-shell ${pageTransition ? `page-transition-${pageTransition}` : ""} ${keyboardOffset > 0 ? "keyboard-open" : ""}`}>
     {isTeamScreen ? <header className="topbar team-topbar talk-topbar">
       <button className="icon-button back-button" aria-label="戻る" onClick={() => goBack("groups")}><Icon name="back"/></button>
       <span className="team-mark">{teamName.slice(0, 1)}</span>

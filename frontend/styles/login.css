@@ -12,8 +12,9 @@
 .microsoft-mark { position: static; width: 16px; height: 16px; flex: 0 0 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
 .microsoft-mark i:nth-child(1) { background: #f35325; }.microsoft-mark i:nth-child(2) { background: #81bc06; }.microsoft-mark i:nth-child(3) { background: #05a6f0; }.microsoft-mark i:nth-child(4) { background: #ffba08; }
 .text-link { align-self: center; margin-top: 16px; border: 0; background: transparent; color: #737780; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 430px) { .viewport { place-items: stretch; background: white; } .app-shell { width: 100vw; height: 100dvh; min-height: 560px; border: 0; border-radius: 0; box-shadow: none; } }
+@media (max-width: 480px) { .viewport { place-items: stretch; background: white; } .app-shell { width: 100%; height: 100dvh; min-height: 0; border: 0; border-radius: 0; box-shadow: none; } }
 @media (max-height: 720px) { .app-shell { min-height: 560px; } .login-content { padding: 18px 27px; } .login-brand { margin-bottom: 22px; } }
+@media (max-width: 480px) { .app-shell { min-height: 0; } }
 
 /* Updated to match the latest Spark screens in Figma. */
 :root { --canvas: #f5f6f8; --border: #e2e4e7; --green: #29966a; --green-bg: #e8f7ee; }
