@@ -78,17 +78,17 @@ export default function ConnectedPage() {
     {page === "post" && showDraftList && <DraftListModal state={state}/>}
 
     {page === "detail" && activeIdea && (isAuthenticated ? (
-      <form className="reply-composer detail-composer" onSubmit={submitReply}>
+      <form className="reply-composer detail-composer" onSubmit={event => event.preventDefault()}>
         {ownName ? <Avatar color={replyColors.get(ownName)} size="small"/> : <RandomAnonymousAvatar size="small"/>}
         <div className="reply-input-wrap">
           {replyTarget && <span className="reply-mention">@{(replyMention || replyTarget.author_name) === ownName ? "あなた" : "匿名ユーザー"}</span>}
-          <textarea
+          <input
             ref={focusReplyInput} value={reply} onChange={event => setReply(event.target.value)}
-            onKeyDown={handleReplyKeyDown} rows={2} enterKeyHint="enter"
+            onKeyDown={handleReplyKeyDown} enterKeyHint="enter"
             placeholder="返信" aria-label="アイデアに返信"
           />
         </div>
-        <button className="round-send" type="submit" disabled={proposalMutation.isPending} aria-label="返信を送る">
+        <button className="round-send" type="button" onClick={submitReply} disabled={proposalMutation.isPending} aria-label="返信を送る">
           <Icon name="send" size={16}/>
         </button>
       </form>
