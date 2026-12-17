@@ -202,6 +202,12 @@ def _run_completion(request: AIRequest, user: AuthenticatedUser, pool: Connectio
     concurrent requests exhaust the 10-connection pool, so every database step
     below uses its own short transaction.
     """
+    if request.task == "discussion_summary" and request.team_id is None:
+        raise HTTPException(
+            status_code=422,
+            detail="A team ID is required for discussion summaries",
+        )
+
     settings = get_settings()
     chain = _provider_chain(settings)
     if not chain:
