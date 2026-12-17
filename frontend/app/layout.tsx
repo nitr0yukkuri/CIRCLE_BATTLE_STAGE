@@ -4,12 +4,21 @@ import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: "Waku | ECC アイデアSNS",
-  description: "アイデアへの共感から、仲間と一緒に形にするECC学生向けSNS"
+  description: "アイデアへの共感から、仲間と一緒に形にするECC学生向けSNS",
+  applicationName: "Waku",
+  appleWebApp: {
+    capable: true,
+    title: "Waku",
+    statusBarStyle: "default",
+  },
+  icons: {
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
   viewportFit: "cover",
-  themeColor: "#ffffff",
+  themeColor: "#171719",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
