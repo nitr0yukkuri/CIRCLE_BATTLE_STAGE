@@ -22,7 +22,7 @@ FastAPI の URL とレスポンス形式は共通です。Vercel に置いた Ne
 | `SUPABASE_SERVICE_ROLE_KEY` | 非公開画像・仕様書の Storage 操作用。Worker の Secret として登録 |
 | `SUPABASE_JWT_SECRET` | HS256 の旧式署名を使う場合のみ。非対称鍵なら Supabase の公開 JWKS を使う |
 | `CORS_ORIGINS` | 公開フロントのオリジン。初期値は `https://circle-battle-stage.vercel.app` |
-| `GEMINI_API_KEY`、`OPENAI_API_KEY` | AIを使う場合のみ。未設定時はテンプレート回答・キーワード検索 |
+| `GEMINI_API_KEY`、`GROQ_API_KEY` | 最終要約用の Worker Secrets。未設定のプロバイダーはスキップ |
 | `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_SUBJECT` | Web Pushを使う場合のみ。通知一覧はキーなしでも動作 |
 
 ## ビルドと公開
@@ -55,6 +55,6 @@ node scripts/cloudflare-api.mjs deploy
 - 通知は毎分のCronで処理します。従来の常駐処理と比べ、通知まで時間がかかる場合があります。
 - PDFは Cloudflare Browser Run の1セッションで共通・フロント・バックの各資料を作ります。無料枠の時間またはセッション開始の上限に達した場合はPDFのリクエストが429になります。ブラウザーを起動する機能のクラウド検証にはCloudflare側のアカウントが必要です。
 - WorkersとHyperdriveにも無料枠の上限があります。想定人数でログイン、投稿、検索、PDF出力を実測してから公開先を切り替えます。
-- Cloudflare側の初期設定ではGeminiのみを使用します。無料枠で使えるGeminiプロジェクトのキーを設定してください。未設定時はテンプレート回答に切り替わります。OpenAI APIは利用料金が発生し得るため、必要な場合だけ `AI_PROVIDER_ORDER=gemini,openai` とキーを明示的に設定します。
+- 最終要約では Gemini を優先し、利用できない場合は Groq に切り替えます。両方利用できない場合は要約の生成に失敗します。検索はキーワード検索を使用します。両サービスの利用枠と料金を確認してください。
 
 公式資料: [Python Workers と Hyperdrive](https://developers.cloudflare.com/hyperdrive/examples/python-workers/)、[Supabase 接続](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-database-providers/supabase/)、[Browser Run無料枠](https://developers.cloudflare.com/browser-run/pricing/)、[Workersの制限](https://developers.cloudflare.com/workers/platform/limits/)。

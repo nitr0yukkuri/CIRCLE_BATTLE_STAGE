@@ -23,6 +23,8 @@
 
 Supabase の service role key、JWT secret、Microsoft Client Secret、AI キーはフロント変数に登録しません。API の秘密値は Cloudflare の API Worker Secrets に設定します。既存の Worker Secrets は Wrangler の通常の deploy で保持されます。
 
+最終要約を使う場合は API Worker Secrets に `GEMINI_API_KEY` と `GROQ_API_KEY` を設定します。モデルと優先順は `backend/wrangler.jsonc` の `GEMINI_MODEL`、`GROQ_MODEL`、`AI_PROVIDER_ORDER` を確認してください。DB マイグレーションの適用後にデプロイします。
+
 3. GitHub の `main` に利用可能なブランチ保護を設定し、PR のテスト成功を必須にします。設定可能な項目は GitHub のプランと権限に依存します。
 4. 設定を確認してから CI/CD の変更を `main` にマージします。マージによる push で初回の本番公開が実行されます。結果は **Actions → Infrastructure checks** で確認します。
 

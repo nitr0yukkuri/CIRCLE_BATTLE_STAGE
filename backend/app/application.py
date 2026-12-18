@@ -13,7 +13,6 @@ from starlette.requests import Request
 
 from app.api.routes.health import router as health_router
 from app.api.routes.images import router as images_router
-from app.api.routes.embeddings import router as embeddings_router
 from app.api.routes.chat import router as chat_router
 from app.api.routes.ai import router as ai_router
 from app.api.routes.ideas import router as ideas_router
@@ -119,7 +118,6 @@ def create_app(settings: Settings, *, serverless: bool = False) -> FastAPI:
     app.include_router(ai_router, prefix="/api")
     app.include_router(notifications_router, prefix="/api")
     app.include_router(images_router, prefix="/api")
-    app.include_router(embeddings_router, prefix="/api")
     app.include_router(specifications_router, prefix="/api")
     app.include_router(safety_router, prefix="/api")
     app.include_router(users_router, prefix="/api")

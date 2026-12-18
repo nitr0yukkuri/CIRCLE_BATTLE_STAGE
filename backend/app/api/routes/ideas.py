@@ -76,6 +76,7 @@ class IdeaCard(BaseModel):
     author_skills: list[str] = Field(default_factory=list)
     is_liked: bool = False
     is_bookmarked: bool = False
+    can_delete: bool = False
 
 
 class IdeaPage(BaseModel):
@@ -93,6 +94,7 @@ select i.id::text as id, i.title, i.description, i.background, i.status,
        coalesce(array_agg(distinct ii.position) filter (where ii.position is not null), '{{}}') as image_positions,
        count(distinct l.user_id)::int as likes,
        count(distinct pr.id)::int as proposals,
+       spark_rls.can_delete_idea(i.id) as can_delete,
        exists(select 1 from public.likes mine where mine.idea_id=i.id and mine.user_id=%s) as is_liked,
        exists(select 1 from public.bookmarks mine where mine.idea_id=i.id and mine.user_id=%s) as is_bookmarked
 from public.ideas i
@@ -358,12 +360,12 @@ def create_idea(
 def _load_one(connection: Connection, idea_id: str, user_id: UUID | None) -> dict:
     access = "i.deleted_at is null and i.visibility='public' and i.status in ('recruiting','closed')"
     if user_id:
-        access = f"({access} or i.author_id=%s or exists (select 1 from public.teams tm join public.team_members mm on mm.team_id=tm.id where tm.idea_id=i.id and tm.status='active' and mm.user_id=%s and mm.left_at is null))"
+        access = f"({access} or i.author_id=%s or exists (select 1 from public.teams tm join public.team_members mm on mm.team_id=tm.id where tm.idea_id=i.id and tm.status in ('active','dissolved') and mm.user_id=%s and mm.left_at is null))"
     params: list[object] = [user_id, user_id]
     if user_id:
         params.extend((user_id, user_id))
     params.append(idea_id)
-    query = _IDEA_SELECT + f" where {access} and i.id=%s group by i.id,p.public_id,p.anonymous_name"
+    query = _IDEA_SELECT + f" where i.deleted_at is null and {access} and i.id=%s group by i.id,p.public_id,p.anonymous_name"
     row = connection.execute(query, tuple(params)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Idea not found")
@@ -458,21 +460,13 @@ def delete_idea(
     user: AuthenticatedUser = Depends(get_current_user),
     connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
-    row = connection.execute(
-        "select author_id, exists(select 1 from public.teams t where t.idea_id=i.id and t.status='active') as has_team from public.ideas i where i.id=%s and i.deleted_at is null",
-        (idea_id,),
-    ).fetchone()
-    if row is None:
+    result = connection.execute(
+        "select spark_rls.delete_idea_as_leader(%s) as result", (idea_id,),
+    ).fetchone()["result"]
+    if result == "not_found":
         raise HTTPException(status_code=404, detail="Idea not found")
-    if row["author_id"] != user.id:
-        raise HTTPException(status_code=403, detail="Only the idea owner can delete it")
-    if row["has_team"]:
-        connection.execute(
-            "update public.ideas set status='archived',visibility='team_only',deleted_at=now() where id=%s and author_id=%s",
-            (idea_id, user.id),
-        )
-    else:
-        connection.execute("delete from public.ideas where id=%s and author_id=%s", (idea_id, user.id))
+    if result != "deleted":
+        raise HTTPException(status_code=403, detail="Only the current team leader can delete this idea")
 
 
 @router.get("/mine/list", response_model=IdeaPage)

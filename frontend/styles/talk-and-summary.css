@@ -25,7 +25,25 @@
 .summary-card p, .summary-card li { color: #686c74; font-size: 13px; line-height: 1.7; }
 .summary-card p { margin: 0; }
 .summary-card ul { margin: 0; padding-left: 17px; }
+.decision-history { margin: 0 0 20px; }
+.decision-history > h3 { margin: 0 0 6px; font-size: 16px; }
+.decision-item h4 { margin: 0 0 4px; font-size: 15px; overflow-wrap: anywhere; }
+.decision-item small { color: #686c74; }
+.decision-item details { margin: 8px 0; font-size: 13px; color: #686c74; }
+.decision-item details p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.decision-item summary { cursor: pointer; }
+.decision-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.decision-actions button { border: 1px solid #d9dce2; border-radius: 9px; padding: 5px 10px; background: white; cursor: pointer; }
 .todo-row { display: flex; align-items: center; gap: 8px; margin-top: 9px; color: #686c74; font-size: 13px; }
 .todo-box { width: 14px; height: 14px; border: 1px solid #cfd2d7; border-radius: 4px; }
 .summary-refresh { display: block; margin: 12px auto; border: 0; background: transparent; color: #6a728f; font-size: 13px; }
+.final-team-summary { margin: 22px 0; padding-top: 16px; border-top: 1px solid #dfe2e6; }
+.final-team-summary h3 { margin: 0 0 8px; font-size: 16px; }
+.final-summary-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.summary-consent { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 14px; }
+.summary-generate { border: 0; border-radius: 20px; padding: 10px 16px; background: #171719; color: white; }
+.summary-generate:disabled { background: #d6d8dc; color: #62666d; }
+.team-leave { border-top: 1px solid #dfe2e6; padding-top: 16px; }
+.team-leave label { display: grid; gap: 6px; margin: 10px 0; font-size: 14px; }
+.team-leave select { padding: 8px; border: 1px solid #d9dce2; border-radius: 8px; }
 .toast { position: absolute; z-index: 10; left: 50%; bottom: 92px; transform: translateX(-50%); max-width: calc(100% - 30px); padding: 10px 15px; border-radius: 99px; background: #25262a; color: white; box-shadow: 0 4px 14px #0003; white-space: nowrap; font-size: 13px; animation: toast-in .2s ease-out; }

@@ -1,12 +1,13 @@
 "use client";
 
-import { EmptyState,errorMessage,LoadingState,TagList } from "@/components/shared";
+import { EmptyState,errorMessage,Icon,LoadingState,TagList } from "@/components/shared";
 import { ideaDetailQuery } from "@/lib/queries/ideas";
+import { TeamLeave } from "@/components/TeamLeave";
 import type { ConnectedPageState } from "@/screens/useConnectedPage";
 import { useQuery } from "@tanstack/react-query";
 
-export function TeamIdeaScreen({ state }: { state: Pick<ConnectedPageState, "teamDetail"> }) {
-  const { teamDetail } = state;
+export function TeamIdeaScreen({ state }: { state: Pick<ConnectedPageState, "teamDetail" | "handleDeleteIdea" | "deleteIdeaMutation" | "me" | "navigate" | "notify"> }) {
+  const { teamDetail, handleDeleteIdea, deleteIdeaMutation, me, navigate, notify } = state;
   const ideaId = teamDetail.data?.idea_id ?? "";
   const ideaQuery = useQuery(ideaDetailQuery(ideaId));
 
@@ -30,5 +31,11 @@ export function TeamIdeaScreen({ state }: { state: Pick<ConnectedPageState, "tea
       <h2>タグ</h2>
       {idea.tags.length ? <TagList tags={idea.tags}/> : <p>タグはありません。</p>}
     </section>
+    {idea.can_delete && <button className="owner-post-action delete-post-action" type="button" disabled={deleteIdeaMutation.isPending}
+      onClick={() => handleDeleteIdea(idea)}><Icon name="trash" size={17}/>アイデアを削除</button>}
+    {me.data && <TeamLeave team={teamDetail.data} myPublicId={me.data.public_id} onLeft={() => {
+      navigate("groups", {}, true);
+      notify("グループを退出しました。");
+    }}/>}
   </article>;
 }

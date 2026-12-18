@@ -43,8 +43,8 @@ FastAPI は以下の領域を実装しています。
 - 参加申請、招待と取り消し、チーム編成・管理、追加募集
 - チームチャット、決定事項、スキル、必要な役割、技術選定
 - 通知、通知設定、Web Push の送信キュー
-- キーワード検索、同意した場合の Gemini 意味検索、行動履歴を使う推薦
-- テキストの AI 補助、Gemini から OpenAI への切り替え、テンプレートへのフォールバック
+- キーワード検索、行動履歴を使う推薦
+- 手動で生成する最終要約、Gemini から Groq への切り替え、自主退出
 - チームで承認する仕様書と、同じ承認版から作る3種類のPDF
 - ブロック、通報送信、問い合わせ、規約同意
 
@@ -52,15 +52,28 @@ FastAPI は以下の領域を実装しています。
 
 ## AI の費用とデータ
 
-AI は Gemini 3.5 Flash Lite を優先し、利用できない場合は OpenAI GPT-6 Luna に切り替えます。どちらも利用できない場合はテンプレート回答またはキーワード検索に戻ります。ユーザーごとの AI 呼び出し回数は既定で1日5回に制限されています。
+AI はチーム画面の「最終要約を作成」を押したときだけ使用します。決定事項の記録や検索では AI を呼び出しません。要約には全メンバーの個別同意が必要です。要約は保存され、再表示では AI を呼び出しません。生成時には決定事項を優先し、直近40件までの会話を入力上限内で使用します。
 
-API は接続先アカウントのクレジット・課金状態を判定できません。OpenAI API は従量課金になる場合があるため、利用可能な無料クレジットがある場合、または費用を確認した場合にだけ `OPENAI_API_KEY` を設定してください。Gemini もアカウントのプランにより無料枠や料金が異なります。アイデアの画像生成は実装していません。投稿画像は任意です。
+Gemini 3.5 Flash Lite を優先し、利用できない場合は Groq の `openai/gpt-oss-20b` に切り替えます。両方利用できない場合はエラーを表示します。ユーザーごとの生成リクエストは既定で1日5回です。切り替え時には1回のリクエストで両プロバイダーに送信される場合があります。各サービスの無料枠や課金状態はアプリから判定できません。画像生成は実装していません。投稿画像は任意です。
 
-投稿者が明示的に許可した場合にだけ、アイデア文を Gemini Embeddings に送って検索用ベクトルを作成します。検索時は /api/ideas/search?semantic=true が外部送信への同意を表します。チームの議論をAIに送るには、チーム全員の個別同意が必要です。意味検索が使えない場合はキーワード検索を続けます。
+ローカルでは `.env.example` を参照して秘密値を `.env` に設定します。
+
+```ini
+GEMINI_API_KEY=
+GROQ_API_KEY=
+AI_PROVIDER_ORDER=gemini,groq
+GEMINI_MODEL=gemini/gemini-3.5-flash-lite
+GROQ_MODEL=openai/gpt-oss-20b
+AI_DAILY_LIMIT=5
+```
+
+Cloudflare では API Worker の Secrets に `GEMINI_API_KEY` と `GROQ_API_KEY` を登録します。モデル名と順序は `backend/wrangler.jsonc` に設定済みです。キーは Git やフロントに登録しないでください。新しい DB マイグレーションを適用してから API とフロントをデプロイします。
+
+グループからは本人が退出できます。リーダーが退出するときは後任を選択します。最後の1人が退出するとグループを終了し、アイデアをアーカイブします。
 
 ## API と DB
 
-API の主なルートは /api/ideas、/api/ideas/search、/api/me、/api/teams、/api/me/notifications、/api/ai/assist、/api/specifications です。具体的な入力・出力形式は /docs の OpenAPI を参照してください。
+API の主なルートは /api/ideas、/api/ideas/search、/api/me、/api/teams、/api/me/notifications、/api/teams/{team_id}/final-summary、/api/specifications です。具体的な入力・出力形式は /docs の OpenAPI を参照してください。
 
 新しい DB 変更は supabase/migrations/ に追加します。20261214000000_backend_features.sql がチーム、会話、通知、AI、仕様書、通報、ブロックを追加し、20261214140000_api_rls_roles.sql と 20261214150000_grant_api_roles_to_postgres.sql がAPI専用RLSロールとローカル接続ユーザーの切替権限を設定します。RLS回帰テストは `npm run test:idea-rls` で実行します。Supabase Storage の画像・PDF バケットは非公開で、閲覧前に API が権限を確認して短時間の署名URLを発行します。
 

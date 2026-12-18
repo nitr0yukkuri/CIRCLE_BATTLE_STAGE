@@ -32,6 +32,7 @@ export function useIdeaMutations({ title, description, draftTags, selectedImages
     mutationFn: ({ ideaId }: { ideaId: string; returnHome: boolean }) => ideasApi.deleteIdea(ideaId),
     onSuccess: async (_result, variables) => {
       await invalidateIdeas();
+      await queryClient.invalidateQueries({ queryKey: ["teams"] });
       if (savedDraftIdRef.current === variables.ideaId) {
         savedDraftIdRef.current = "";
         setSavedDraftId(""); setActiveDraft(null); setTitle(""); setDescription(""); setDraftTags([]); setSelectedImages([]);

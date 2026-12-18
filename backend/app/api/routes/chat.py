@@ -10,6 +10,7 @@ from app.core.database import get_authenticated_db_connection
 from app.core.pagination import decode_cursor, encode_cursor
 from app.api.routes.teams import _require_team_member
 from app.services.notifications import enqueue_notification
+from app.services.decision_detection import detect_decision
 
 router = APIRouter(tags=["team collaboration"])
 
@@ -73,6 +74,7 @@ class DecisionResponse(BaseModel):
     author_name: str
     created_at: datetime
     updated_at: datetime
+    source_message_id: str | None = None
 
 
 class SkillInput(BaseModel):
@@ -150,6 +152,28 @@ def _message_rows(connection: Connection, team_id: UUID, before: dict | None, li
     ).fetchall()
 
 
+def _sync_message_decision(connection: Connection, team_id: UUID, message_id: str | UUID,
+                           author_id: UUID, message: str | None) -> None:
+    """Keep automatically recorded decisions aligned with their source.
+
+    Recorded decisions remain until the idea author removes them.
+    """
+    decision = detect_decision(message) if message else None
+    if decision is None:
+        return
+    title, body = decision
+    connection.execute(
+        """
+        insert into public.decisions(team_id,author_id,title,body,status,source_message_id)
+        values (%s,%s,%s,%s,'decided',%s)
+        on conflict (source_message_id) where source_message_id is not null do update
+          set title=excluded.title,body=excluded.body,updated_at=now()
+          where public.decisions.removed_at is null
+        """,
+        (team_id, author_id, title, body, message_id),
+    )
+
+
 @router.get("/teams/{team_id}/messages", response_model=MessagePage)
 def list_messages(
     team_id: UUID,
@@ -208,6 +232,7 @@ def send_message(
         (team_id,user.id),
     ).fetchone()
     if created:
+        _sync_message_decision(connection, team_id, row["id"], user.id, row["body"])
         recipients = connection.execute("select user_id from public.team_members where team_id=%s and left_at is null and user_id<>%s", (team_id,user.id)).fetchall()
         for recipient in recipients:
             enqueue_notification(connection,user_id=str(recipient["user_id"]),kind="chat_message",title="新しい返信があります",body=f"{sender['anonymous_name']}さんがチームにメッセージを送信しました。",reference_type="team",reference_id=str(team_id))
@@ -230,6 +255,7 @@ def edit_message(
     if row["deleted_at"] is not None:
         raise HTTPException(status_code=409, detail="Deleted messages cannot be edited")
     updated = connection.execute("update public.messages set body=%s,edited_at=now() where id=%s returning id::text,team_id,sender_id,body,created_at,edited_at,deleted_at", (body.body.strip(),message_id)).fetchone()
+    _sync_message_decision(connection, row["team_id"], message_id, user.id, updated["body"])
     sender = connection.execute(
         """
         select p.public_id::text,p.anonymous_name,
@@ -257,6 +283,7 @@ def delete_message(
     if row["sender_id"] != user.id:
         raise HTTPException(status_code=403, detail="Only the message author can delete it")
     connection.execute("update public.messages set deleted_at=coalesce(deleted_at,now()) where id=%s", (message_id,))
+    _sync_message_decision(connection, row["team_id"], message_id, user.id, None)
 
 
 @router.get("/teams/{team_id}/decisions", response_model=list[DecisionResponse])
@@ -271,11 +298,11 @@ def list_decisions(
         select d.id::text,d.title,d.body,d.status,p.public_id::text as author_public_id,
                coalesce(case when t.status='active' and pp.share_full_name_with_team
                              then nullif(btrim(pp.full_name),'') end,p.anonymous_name) as author_name,
-               d.created_at,d.updated_at
+               d.created_at,d.updated_at,d.source_message_id::text as source_message_id
         from public.decisions d join public.profiles p on p.user_id=d.author_id
         join public.teams t on t.id=d.team_id
         left join public.private_profiles pp on pp.user_id=d.author_id
-        where d.team_id=%s order by d.created_at desc
+        where d.team_id=%s and d.removed_at is null order by d.created_at desc
         """,
         (team_id,),
     ).fetchall()
@@ -313,7 +340,7 @@ def update_decision(
     user: AuthenticatedUser = Depends(get_current_user),
     connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
-    decision=connection.execute("select team_id,author_id from public.decisions where id=%s",(decision_id,)).fetchone()
+    decision=connection.execute("select team_id,author_id,status from public.decisions where id=%s and removed_at is null",(decision_id,)).fetchone()
     if decision is None:
         raise HTTPException(status_code=404,detail="Decision not found")
     _require_team_member(connection,decision["team_id"],user.id)
@@ -322,6 +349,8 @@ def update_decision(
     changes=body.model_dump(exclude_unset=True)
     if changes.get("status") not in (None,"undecided","decided"):
         raise HTTPException(status_code=422,detail="Invalid decision status")
+    if decision["status"] == "decided" and changes.get("status") == "undecided":
+        _require_decision_removal_permission(connection, decision["team_id"])
     fields=[]; values=[]
     for name,value in changes.items():
         fields.append(f"{name}=%s")
@@ -343,6 +372,33 @@ def update_decision(
         (decision_id,),
     ).fetchone()
     return row
+
+
+@router.delete("/decisions/{decision_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_decision(
+    decision_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
+    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
+) -> None:
+    decision = connection.execute(
+        "select team_id from public.decisions where id=%s and removed_at is null", (decision_id,)
+    ).fetchone()
+    if decision is None:
+        raise HTTPException(status_code=404, detail="Decision not found")
+    _require_team_member(connection, decision["team_id"], user.id)
+    _require_decision_removal_permission(connection, decision["team_id"])
+    connection.execute(
+        "update public.decisions set removed_at=now(),removed_by=%s,updated_at=now() "
+        "where id=%s and removed_at is null", (user.id, decision_id),
+    )
+
+
+def _require_decision_removal_permission(connection: Connection, team_id: UUID) -> None:
+    allowed = connection.execute(
+        "select spark_rls.can_remove_team_decision(%s) as allowed", (team_id,),
+    ).fetchone()["allowed"]
+    if not allowed:
+        raise HTTPException(status_code=403, detail="アイデアの投稿者だけが決定事項を取り消せます。")
 
 
 @router.get("/me/skills", response_model=list[UserSkill])

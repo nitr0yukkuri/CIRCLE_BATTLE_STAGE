@@ -26,10 +26,10 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("DATABASE_URL", "POSTGRES_URL", "database_url"),
     )
     gemini_api_key: str = ""
-    openai_api_key: str = ""
-    ai_provider_order: str = "gemini,openai"
+    groq_api_key: str = ""
+    ai_provider_order: str = "gemini,groq"
     gemini_model: str = "gemini/gemini-3.5-flash-lite"
-    openai_model: str = "openai/gpt-6-luna"
+    groq_model: str = "openai/gpt-oss-20b"
     gemini_embedding_model: str = "gemini-embedding-001"
     ai_daily_limit: int = 5
     ai_max_output_tokens: int = 1000

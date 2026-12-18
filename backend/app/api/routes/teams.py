@@ -90,10 +90,15 @@ class TeamMember(BaseModel):
 
 class TeamDetail(TeamSummary):
     members: list[TeamMember]
+    can_remove_decisions: bool
 
 
 class LeaderTransfer(BaseModel):
     member_public_id: UUID
+
+
+class LeaveTeamRequest(BaseModel):
+    new_leader_public_id: UUID | None = None
 
 
 class RecruitmentUpdate(BaseModel):
@@ -695,7 +700,10 @@ def get_team(
         """,
         (team_id,),
     ).fetchall()
-    return {**summary,"members":members}
+    can_remove = connection.execute(
+        "select spark_rls.can_remove_team_decision(%s) as allowed", (team_id,),
+    ).fetchone()["allowed"]
+    return {**summary,"members":members,"can_remove_decisions":can_remove}
 
 
 @router.post("/teams/{team_id}/leader", response_model=TeamDetail)
@@ -705,6 +713,7 @@ def transfer_leadership(
     user: AuthenticatedUser = Depends(get_current_user),
     connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> dict:
+    _lock_membership_change(connection, team_id)
     team = _require_team_member(connection,team_id,user.id,leader=True)
     new_leader = connection.execute("select user_id from public.profiles where public_id=%s", (body.member_public_id,)).fetchone()
     if new_leader is None or new_leader["user_id"] == user.id:
@@ -718,31 +727,39 @@ def transfer_leadership(
     return get_team(team_id,user,connection)
 
 
-@router.delete("/teams/{team_id}/members/{member_public_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_team_member(
-    team_id: UUID,
-    member_public_id: UUID,
-    user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
-) -> None:
-    _require_team_member(connection,team_id,user.id,leader=True)
-    target = connection.execute("select user_id from public.profiles where public_id=%s", (member_public_id,)).fetchone()
-    if target is None or target["user_id"] == user.id:
-        raise HTTPException(status_code=404, detail="Team member not found")
-    row = connection.execute("update public.team_members set left_at=now() where team_id=%s and user_id=%s and left_at is null returning user_id", (team_id,target["user_id"])).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Team member not found")
+def _lock_membership_change(connection: Connection, team_id: UUID) -> None:
+    locked = connection.execute(
+        "select spark_rls.lock_team_membership_change(%s) as locked", (team_id,),
+    ).fetchone()["locked"]
+    if not locked:
+        raise HTTPException(status_code=404, detail="Team not found")
 
 
 @router.post("/teams/{team_id}/leave", status_code=status.HTTP_204_NO_CONTENT)
 def leave_team(
     team_id: UUID,
+    body: LeaveTeamRequest | None = None,
     user: AuthenticatedUser = Depends(get_current_user),
     connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
+    _lock_membership_change(connection, team_id)
     team = _require_team_member(connection,team_id,user.id)
     if team["leader_id"] == user.id:
-        raise HTTPException(status_code=409, detail="Transfer leadership before leaving the team")
+        others = connection.execute(
+            "select count(*)::int as n from public.team_members where team_id=%s and user_id<>%s and left_at is null",
+            (team_id, user.id),
+        ).fetchone()["n"]
+        if others:
+            if not body or not body.new_leader_public_id:
+                raise HTTPException(status_code=409, detail="退出前に次のリーダーを選択してください。")
+            transfer_leadership(team_id, LeaderTransfer(member_public_id=body.new_leader_public_id), user, connection)
+        else:
+            # The last member closes the group while retaining the archived idea.
+            connection.execute("update public.ideas set status='archived',visibility='team_only' where id=%s", (team["idea_id"],))
+            connection.execute("update public.recruitments set status='closed',updated_at=now() where team_id=%s and status='open'", (team_id,))
+            connection.execute("update public.team_members set left_at=now() where team_id=%s and user_id=%s and left_at is null", (team_id, user.id))
+            connection.execute("update public.teams set status='dissolved' where id=%s", (team_id,))
+            return
     connection.execute("update public.team_members set left_at=now() where team_id=%s and user_id=%s and left_at is null", (team_id,user.id))
 
 

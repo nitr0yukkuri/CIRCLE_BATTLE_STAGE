@@ -9,7 +9,9 @@
     "APP_ENV": "production",
     "CORS_ORIGINS": "https://circle-battle-stage.vercel.app,https://waku-frontend.kakeru-181115.workers.dev",
     "ALLOWED_EMAIL_DOMAIN": "ecc.ac.jp",
-    "AI_PROVIDER_ORDER": "gemini"
+    "AI_PROVIDER_ORDER": "gemini,groq",
+    "GEMINI_MODEL": "gemini/gemini-3.5-flash-lite",
+    "GROQ_MODEL": "openai/gpt-oss-20b"
   },
   "hyperdrive": [
     {

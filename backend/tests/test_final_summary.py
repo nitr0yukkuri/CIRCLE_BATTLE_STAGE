@@ -1,0 +1,111 @@
+import unittest
+from contextlib import nullcontext
+from unittest.mock import MagicMock, patch
+from uuid import UUID
+
+import httpx
+from fastapi import HTTPException
+
+from app.api.routes import ai, teams
+from app.core.auth import AuthenticatedUser
+from app.core.config import Settings
+from app.services.ai_provider import request_completion
+
+
+TEAM = UUID("a5000000-0000-0000-0000-000000000001")
+USER = AuthenticatedUser(id=UUID("a3000000-0000-0000-0000-000000000001"), email="a@ecc.ac.jp", claims={})
+
+
+class FinalSummaryTest(unittest.TestCase):
+    def setUp(self):
+        self.settings = Settings(_env_file=None, gemini_api_key="test-gemini", groq_api_key="test-groq")
+
+    def test_provider_order_and_deduplication(self):
+        settings = self.settings.model_copy(update={"ai_provider_order": "gemini,groq,gemini,openai"})
+        self.assertEqual([p[0] for p in ai._provider_chain(settings)], ["gemini", "groq"])
+        settings = settings.model_copy(update={"gemini_api_key": ""})
+        self.assertEqual([p[0] for p in ai._provider_chain(settings)], ["groq"])
+
+    def test_groq_request_uses_groq_endpoint_and_model(self):
+        response = MagicMock()
+        response.json.return_value = {"choices": [{"message": {"content": '{"text":"ok"}'}}]}
+        with patch("app.services.ai_provider.request_http", return_value=response) as request:
+            self.assertEqual(request_completion("groq", "openai/gpt-oss-20b", "test", "system", "prompt", self.settings),
+                             ('{"text":"ok"}', None))
+        args, kwargs = request.call_args
+        self.assertEqual(args[1], "https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(kwargs["json"]["model"], "openai/gpt-oss-20b")
+        self.assertEqual(kwargs["json"]["reasoning_effort"], "low")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer test")
+
+    def test_gemini_uses_minimal_thinking(self):
+        response = MagicMock()
+        response.json.return_value = {"candidates": [{"content": {"parts": [{"text": '{"text":"ok"}'}]}}]}
+        with patch("app.services.ai_provider.request_http", return_value=response) as request:
+            self.assertEqual(request_completion("gemini", self.settings.gemini_model, "test", "system", "prompt", self.settings),
+                             ('{"text":"ok"}', None))
+        self.assertIn("/models/gemini-3.5-flash-lite:", request.call_args.args[1])
+        self.assertEqual(request.call_args.kwargs["json"]["generationConfig"]["thinkingConfig"],
+                         {"thinkingLevel": "minimal"})
+
+    def test_falls_back_on_rate_limit(self):
+        response = httpx.Response(429, request=httpx.Request("POST", "https://example.invalid"))
+        failure = httpx.HTTPStatusError("rate limited", request=response.request, response=response)
+        with patch.object(ai, "get_settings", return_value=self.settings), \
+             patch.object(ai, "user_scoped_connection", return_value=nullcontext(MagicMock())), \
+             patch.object(ai, "run_as_service_role", side_effect=lambda conn: nullcontext(conn)), \
+             patch.object(ai, "_team_context", return_value="{}"), \
+             patch.object(ai, "_require_team_member"), \
+             patch.object(ai, "_consent_status", return_value={"all_consented": True}), \
+             patch.object(ai, "reserve_daily_request", return_value=True), \
+             patch.object(ai, "_circuit_open", return_value=False), \
+             patch.object(ai, "_record_result") as record, \
+             patch.object(ai, "request_completion", side_effect=[failure, ('{"text":"決定事項"}', None)]) as complete:
+            self.assertEqual(ai._generate_summary(object(), USER, TEAM), ("決定事項", "groq"))
+        self.assertEqual([call.args[0] for call in complete.call_args_list], ["gemini", "groq"])
+        self.assertEqual([call.args[-1] for call in record.call_args_list], [False, True])
+
+    def test_no_call_without_consent_or_quota(self):
+        for failure in ("consent", "quota"):
+            with self.subTest(failure=failure), \
+                 patch.object(ai, "get_settings", return_value=self.settings), \
+                 patch.object(ai, "user_scoped_connection", return_value=nullcontext(MagicMock())), \
+                 patch.object(ai, "_team_context", side_effect=HTTPException(409) if failure == "consent" else None,
+                              return_value="{}"), \
+                 patch.object(ai, "reserve_daily_request", return_value=False), \
+                 patch.object(ai, "request_completion") as complete:
+                with self.assertRaises(HTTPException):
+                    ai._generate_summary(object(), USER, TEAM)
+                complete.assert_not_called()
+
+    def test_existing_summary_does_not_call_ai(self):
+        saved = {"status": "ready", "text": "保存済み", "provider": "gemini", "completed_at": None}
+        with patch.object(ai, "get_connection_source", return_value=object()), \
+             patch.object(ai, "user_scoped_connection", return_value=nullcontext(MagicMock())), \
+             patch.object(ai, "_require_team_member"), patch.object(ai, "_saved_summary", return_value=saved), \
+             patch.object(ai, "_generate_summary") as generate:
+            self.assertEqual(ai.create_final_summary(TEAM, object(), USER), saved)
+            generate.assert_not_called()
+
+    def test_leader_cannot_leave_without_selecting_successor(self):
+        connection = MagicMock()
+        connection.execute.return_value.fetchone.return_value = {"n": 1}
+        with patch.object(teams, "_lock_membership_change"), \
+             patch.object(teams, "_require_team_member", return_value={"leader_id": USER.id}):
+            with self.assertRaises(HTTPException) as error:
+                teams.leave_team(TEAM, None, USER, connection)
+            self.assertEqual(error.exception.status_code, 409)
+        self.assertEqual(connection.execute.call_count, 1)
+
+    def test_member_leaves_only_as_self(self):
+        connection = MagicMock()
+        with patch.object(teams, "_lock_membership_change"), \
+             patch.object(teams, "_require_team_member", return_value={"leader_id": UUID(int=1)}):
+            teams.leave_team(TEAM, None, USER, connection)
+        sql, params = connection.execute.call_args.args
+        self.assertIn("left_at=now()", sql)
+        self.assertEqual(params, (TEAM, USER.id))
+
+
+if __name__ == "__main__":
+    unittest.main()

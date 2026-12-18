@@ -18,11 +18,10 @@ services:
       ALLOWED_EMAIL_DOMAIN: ${ALLOWED_EMAIL_DOMAIN:-ecc.ac.jp}
       DATABASE_URL: ${DATABASE_URL:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      AI_PROVIDER_ORDER: ${AI_PROVIDER_ORDER:-gemini,openai}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      AI_PROVIDER_ORDER: ${AI_PROVIDER_ORDER:-gemini,groq}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini/gemini-3.5-flash-lite}
-      OPENAI_MODEL: ${OPENAI_MODEL:-openai/gpt-6-luna}
-      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
       AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-5}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
