@@ -27,6 +27,9 @@ import { useScreenScroll } from "@/hooks/use-screen-scroll";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 
 type AppPage = "home" | "search" | "post" | "notifications" | "groups" | "account" | "detail" | "talk" | "teamIdea" | "summary" | "userProfile" | "myIdeas" | "saved" | "applications" | "login";
+type AppRoute = { page: AppPage; ideaId: string; teamId: string; profileId: string };
+
+const APP_PAGES: AppPage[] = ["home", "search", "post", "notifications", "groups", "account", "detail", "talk", "teamIdea", "summary", "userProfile", "myIdeas", "saved", "applications", "login"];
 
 function getIdentityDisplayName(userMetadata: Record<string, unknown> | undefined): string | undefined {
   if (!userMetadata) return undefined;
@@ -50,10 +53,11 @@ const TEAM_PAGES = new Set<AppPage>(["talk", "teamIdea", "summary"]);
 export function useConnectedPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState<AppPage>("home");
-  const { pageTransition, setPageTransition, pendingRouteTransition, runPageTransition } = usePageTransition(page);
+  const { pageTransition, setPageTransition, runPageTransition } = usePageTransition(page);
   const [selectedIdeaId, setSelectedIdeaId] = useState("");
   const [selectedTeamId, setSelectedTeamId] = useState("");
   const [selectedProfileId, setSelectedProfileId] = useState("");
+  const navigationStack = useRef<AppRoute[]>([]);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [identityDisplayName, setIdentityDisplayName] = useState<string | undefined>();
   const [authReady, setAuthReady] = useState(false);
@@ -87,29 +91,33 @@ export function useConnectedPage() {
     toastTimer.current = setTimeout(() => setToast(""), 2800);
   };
 
-  const readRoute = (event?: PopStateEvent) => {
-    if (event) rememberScrollPosition();
+  const readInitialRoute = () => {
     const url = new URL(window.location.href);
     const screen = url.searchParams.get("screen") as AppPage | null;
-    const transition = pendingRouteTransition.current;
-    pendingRouteTransition.current = null;
-    const valid: AppPage[] = ["home", "search", "post", "notifications", "groups", "account", "detail", "talk", "teamIdea", "summary", "userProfile", "myIdeas", "saved", "applications", "login"];
-    const updateRoute = () => {
-      if (!transition) setPageTransition(null);
-      setReplyingTo("");
-      setReply("");
-      const nextPage = screen && valid.includes(screen) ? screen : "home";
-      const nextTeamId = url.searchParams.get("team") ?? "";
-      const restoreTeamMembers = teamMembersReturnId.current !== null && TEAM_PAGES.has(nextPage) && teamMembersReturnId.current === nextTeamId;
-      teamMembersReturnId.current = null;
-      if (!restoreTeamMembers) setShowTeamMembers(false);
-      setPage(nextPage);
-      setSelectedIdeaId(url.searchParams.get("idea") ?? "");
-      setSelectedTeamId(url.searchParams.get("team") ?? "");
-      setSelectedProfileId(url.searchParams.get("user") ?? "");
+    const requestedPage = screen && APP_PAGES.includes(screen) ? screen : "home";
+    const auth = url.searchParams.get("auth");
+    const initialPage = auth === "error" || auth === "domain-error" ? "login" : requestedPage;
+    const initialRoute: AppRoute = {
+      page: initialPage,
+      ideaId: initialPage === requestedPage ? url.searchParams.get("idea") ?? "" : "",
+      teamId: initialPage === requestedPage ? url.searchParams.get("team") ?? "" : "",
+      profileId: initialPage === requestedPage ? url.searchParams.get("user") ?? "" : "",
     };
-    if (transition) runPageTransition(transition, updateRoute);
-    else updateRoute();
+    navigationStack.current = [initialRoute];
+    setPage(initialRoute.page);
+    setSelectedIdeaId(initialRoute.ideaId);
+    setSelectedTeamId(initialRoute.teamId);
+    setSelectedProfileId(initialRoute.profileId);
+    if (auth === "error" || auth === "domain-error") {
+      setAuthError(auth === "domain-error" ? "@ecc.ac.jp のメールアドレスでログインしてください。" : "ログインできませんでした。もう一度お試しください。");
+    }
+
+    // Accept old screen URLs once, then keep normal in-app navigation on one URL.
+    for (const key of ["screen", "idea", "team", "user", "auth"]) url.searchParams.delete(key);
+    const cleanUrl = url.pathname + url.search + url.hash;
+    if (cleanUrl !== window.location.pathname + window.location.search + window.location.hash) {
+      window.history.replaceState(window.history.state, "", cleanUrl);
+    }
   };
 
   useEffect(() => {
@@ -138,17 +146,7 @@ export function useConnectedPage() {
   }, [queryClient]);
 
   useEffect(() => {
-    readRoute();
-    const url = new URL(window.location.href);
-    const auth = url.searchParams.get("auth");
-    if (auth === "error" || auth === "domain-error") {
-      setPage("login");
-      setAuthError(auth === "domain-error" ? "@ecc.ac.jp のメールアドレスでログインしてください。" : "ログインできませんでした。もう一度お試しください。");
-      url.searchParams.delete("auth");
-      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-    }
-    window.addEventListener("popstate", readRoute);
-    return () => window.removeEventListener("popstate", readRoute);
+    readInitialRoute();
   }, []);
 
   useEffect(() => {
@@ -163,6 +161,9 @@ export function useConnectedPage() {
     const pageTransition = transition ?? (!replace && BACK_NAVIGABLE_PAGES.has(next) ? "forward" : null);
     const updateRoute = () => {
       rememberScrollPosition();
+      const nextRoute: AppRoute = { page: next, ideaId: params.idea ?? "", teamId: params.team ?? "", profileId: params.user ?? "" };
+      if (replace && navigationStack.current.length) navigationStack.current[navigationStack.current.length - 1] = nextRoute;
+      else navigationStack.current.push(nextRoute);
       setPage(next);
       const keepTeamMembersForProfile = next === "userProfile" && showTeamMembers && Boolean(params.team) && params.team === selectedTeamId;
       teamMembersReturnId.current = keepTeamMembersForProfile ? selectedTeamId : null;
@@ -174,12 +175,6 @@ export function useConnectedPage() {
       setSelectedTeamId(params.team ?? "");
       setSelectedProfileId(params.user ?? "");
       setToast("");
-      const url = new URL(window.location.href);
-      url.search = "";
-      if (next !== "home") url.searchParams.set("screen", next);
-      for (const [key, value] of Object.entries(params)) if (value) url.searchParams.set(key, value);
-      if (replace) window.history.replaceState(window.history.state, "", url.pathname + url.search);
-      else window.history.pushState({ wakuCanGoBack: true }, "", url.pathname + url.search);
     };
     if (pageTransition) runPageTransition(pageTransition, updateRoute);
     else {
@@ -189,10 +184,31 @@ export function useConnectedPage() {
   }
 
   function goBack(fallback: AppPage) {
-    if (window.history.state?.wakuCanGoBack) {
-      pendingRouteTransition.current = "back";
-      window.history.back();
-    } else navigate(fallback, {}, true, "back");
+    const stack = navigationStack.current;
+    if (stack.length > 1) {
+      rememberScrollPosition();
+      stack.pop();
+      const previous = stack[stack.length - 1];
+      if (!previous) {
+        navigate(fallback, {}, true, "back");
+        return;
+      }
+      const restoreTeamMembers = teamMembersReturnId.current !== null && TEAM_PAGES.has(previous.page) && teamMembersReturnId.current === previous.teamId;
+      teamMembersReturnId.current = null;
+      runPageTransition("back", () => {
+        if (!restoreTeamMembers) setShowTeamMembers(false);
+        setPage(previous.page);
+        setSelectedIdeaId(previous.ideaId);
+        setSelectedTeamId(previous.teamId);
+        setSelectedProfileId(previous.profileId);
+        setReplyingTo("");
+        setReply("");
+        setFocusReply(false);
+        setToast("");
+      });
+      return;
+    }
+    navigate(fallback, {}, true, "back");
   }
 
   function selectNavPage(target: AppPage) {
