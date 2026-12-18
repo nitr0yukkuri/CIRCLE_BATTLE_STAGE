@@ -22,15 +22,6 @@ logger = logging.getLogger("spark.ai")
 router = APIRouter(tags=["Final team summary"])
 
 
-class AIConsentUpdate(BaseModel):
-    consent: bool
-
-
-class AIConsentStatus(BaseModel):
-    consent: bool
-    all_consented: bool
-
-
 class FinalSummary(BaseModel):
     status: str
     text: str | None
@@ -52,22 +43,17 @@ def _provider_chain(settings: Settings) -> list[tuple[str, str, str]]:
             if name in providers and all(providers[name])]
 
 
-def _consent_status(connection: Connection, team_id: UUID, user_id: UUID) -> dict:
-    return connection.execute(
-        """
-        select coalesce(bool_or(c.consented_at is not null) filter (where m.user_id=%s),false) as consent,
-               count(*) > 0 and count(*)=count(c.consented_at) as all_consented
-        from public.team_members m left join public.team_ai_consents c
-          on c.team_id=m.team_id and c.user_id=m.user_id
-        where m.team_id=%s and m.left_at is null
-        """, (user_id, team_id),
-    ).fetchone()
+def _require_summary_author(connection: Connection, team_id: UUID, user_id: UUID) -> None:
+    _require_team_member(connection, team_id, user_id)
+    allowed = connection.execute(
+        "select spark_rls.can_generate_team_final_summary(%s) as allowed", (team_id,),
+    ).fetchone()["allowed"]
+    if not allowed:
+        raise HTTPException(403, "最終要約は参加中のアイデア投稿者が作成できます。")
 
 
 def _team_context(connection: Connection, team_id: UUID, user_id: UUID) -> str:
-    _require_team_member(connection, team_id, user_id)
-    if not _consent_status(connection, team_id, user_id)["all_consented"]:
-        raise HTTPException(409, "全メンバーの同意が必要です。")
+    _require_summary_author(connection, team_id, user_id)
     idea = _team_summary(connection, team_id)
     decisions = connection.execute(
         """select title,body,status from public.decisions where team_id=%s and removed_at is null
@@ -147,9 +133,7 @@ def _generate_summary(pool: ConnectionSource, user: AuthenticatedUser, team_id: 
     )
     for provider, key, model in chain:
         with user_scoped_connection(pool, user) as connection:
-            _require_team_member(connection, team_id, user.id)
-            if not _consent_status(connection, team_id, user.id)["all_consented"]:
-                raise HTTPException(409, "全メンバーの同意が必要です。")
+            _require_summary_author(connection, team_id, user.id)
             with run_as_service_role(connection):
                 if _circuit_open(connection, provider):
                     continue
@@ -177,29 +161,6 @@ def _generate_summary(pool: ConnectionSource, user: AuthenticatedUser, team_id: 
     raise HTTPException(503, "AI要約を生成できませんでした。時間をおいて再試行してください。")
 
 
-@router.get("/teams/{team_id}/ai-consent", response_model=AIConsentStatus)
-def get_team_ai_consent(
-    team_id: UUID, user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
-) -> dict:
-    _require_team_member(connection, team_id, user.id)
-    return _consent_status(connection, team_id, user.id)
-
-
-@router.put("/teams/{team_id}/ai-consent", status_code=204)
-def set_team_ai_consent(
-    team_id: UUID, body: AIConsentUpdate, user: AuthenticatedUser = Depends(get_current_user),
-    connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
-) -> None:
-    _require_team_member(connection, team_id, user.id)
-    connection.execute(
-        """insert into public.team_ai_consents(team_id,user_id,consented_at)
-           values (%s,%s,case when %s then now() else null end)
-           on conflict(team_id,user_id) do update
-             set consented_at=excluded.consented_at,updated_at=now()""", (team_id, user.id, body.consent),
-    )
-
-
 def _saved_summary(connection: Connection, team_id: UUID) -> dict | None:
     return connection.execute(
         "select status,text,provider,completed_at from public.team_final_summaries where team_id=%s",
@@ -223,12 +184,10 @@ def create_final_summary(
     pool = get_connection_source(http_request)
     generation_id = uuid4()
     with user_scoped_connection(pool, user) as connection:
-        _require_team_member(connection, team_id, user.id)
+        _require_summary_author(connection, team_id, user.id)
         existing = _saved_summary(connection, team_id)
         if existing and existing["status"] == "ready":
             return existing
-        if not _consent_status(connection, team_id, user.id)["all_consented"]:
-            raise HTTPException(409, "全メンバーの同意が必要です。")
         claim = connection.execute(
             """insert into public.team_final_summaries(team_id,generation_id,requested_by,status)
                values (%s,%s,%s,'pending') on conflict(team_id) do update set

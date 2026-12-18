@@ -41,6 +41,7 @@ try {
   await db.exec(await read('supabase/migrations/20261218110000_leader_idea_deletion.sql'));
   await db.exec(await read('supabase/migrations/20261218120000_final_summary_and_voluntary_leave.sql'));
   await db.exec(await read('supabase/migrations/20261218130000_author_decision_removal.sql'));
+  await db.exec(await read('supabase/migrations/20261219100000_author_final_summary.sql'));
   const unprotected = await db.query(`
     select c.relname
     from pg_class c join pg_namespace n on n.oid = c.relnamespace

@@ -91,6 +91,7 @@ class TeamMember(BaseModel):
 class TeamDetail(TeamSummary):
     members: list[TeamMember]
     can_remove_decisions: bool
+    can_generate_final_summary: bool
 
 
 class LeaderTransfer(BaseModel):
@@ -703,7 +704,10 @@ def get_team(
     can_remove = connection.execute(
         "select spark_rls.can_remove_team_decision(%s) as allowed", (team_id,),
     ).fetchone()["allowed"]
-    return {**summary,"members":members,"can_remove_decisions":can_remove}
+    can_generate = connection.execute(
+        "select spark_rls.can_generate_team_final_summary(%s) as allowed", (team_id,),
+    ).fetchone()["allowed"]
+    return {**summary,"members":members,"can_remove_decisions":can_remove,"can_generate_final_summary":can_generate}
 
 
 @router.post("/teams/{team_id}/leader", response_model=TeamDetail)

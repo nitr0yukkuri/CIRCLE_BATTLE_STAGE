@@ -168,9 +168,19 @@ reset role;
 
 -- Final summaries stay private and only a member can mark themselves as left.
 savepoint voluntary_leave_test;
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000002', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000002","role":"authenticated","email":"b@ecc.ac.jp"}', true);
+set local role spark_api_authenticated;
+select pg_temp.assert_count((select case when spark_rls.can_generate_team_final_summary('a5000000-0000-0000-0000-000000000001') then 1 else 0 end), 0, 'member cannot request summary');
+select pg_temp.assert_denied(
+  $sql$insert into public.team_final_summaries(team_id,generation_id,requested_by,status) values ('a5000000-0000-0000-0000-000000000001','a6000000-0000-0000-0000-000000000001','a3000000-0000-0000-0000-000000000002','pending')$sql$,
+  'member cannot create summary'
+);
+reset role;
 select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', true);
 select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000001","role":"authenticated","email":"a@ecc.ac.jp"}', true);
 set local role spark_api_authenticated;
+select pg_temp.assert_count((select case when spark_rls.can_generate_team_final_summary('a5000000-0000-0000-0000-000000000001') then 1 else 0 end), 1, 'idea author can request summary');
 select pg_temp.assert_count((select case when spark_rls.lock_team_membership_change('a5000000-0000-0000-0000-000000000001') then 1 else 0 end), 1, 'member can lock own team');
 select pg_temp.assert_denied(
   $sql$update public.team_members set left_at=now() where team_id='a5000000-0000-0000-0000-000000000001' and user_id='a3000000-0000-0000-0000-000000000002'$sql$,
@@ -193,6 +203,7 @@ where id='a5000000-0000-0000-0000-000000000001';
 update public.team_members set role='member',left_at=now()
 where team_id='a5000000-0000-0000-0000-000000000001' and user_id='a3000000-0000-0000-0000-000000000001';
 select pg_temp.assert_count((select count(*) from public.team_members where left_at is null), 0, 'departed leader loses team access');
+select pg_temp.assert_count((select case when spark_rls.can_generate_team_final_summary('a5000000-0000-0000-0000-000000000001') then 1 else 0 end), 0, 'departed author cannot request summary');
 reset role;
 rollback to savepoint transfer_leave_test;
 
@@ -200,6 +211,10 @@ select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000002
 select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000002","role":"authenticated","email":"b@ecc.ac.jp"}', true);
 set local role spark_api_authenticated;
 select pg_temp.assert_count((select count(*) from public.team_final_summaries where status='ready' and provider='groq'), 1, 'member reads final summary');
+with changed as (
+  update public.team_final_summaries set status='failed'
+  where team_id='a5000000-0000-0000-0000-000000000001' returning 1
+) select pg_temp.assert_count(count(*), 0, 'member cannot modify summary') from changed;
 insert into public.team_ai_consents(team_id,user_id,consented_at)
 values ('a5000000-0000-0000-0000-000000000001','a3000000-0000-0000-0000-000000000002',now());
 update public.team_members set left_at=now()
