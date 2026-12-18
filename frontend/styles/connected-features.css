@@ -219,7 +219,21 @@ html.route-view-transition-back::view-transition-old(route-shell) {
 
 @media (max-width: 480px) {
   html:has(.app-shell > .topbar),
-  body:has(.app-shell > .topbar) { background-color: var(--surface); }
+  body:has(.app-shell > .topbar) {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background-color: var(--surface);
+  }
+
+  .viewport:has(> .app-shell > .topbar) {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
 
   .app-shell {
     --topbar-safe-area: env(safe-area-inset-top, 0px);
