@@ -17,6 +17,7 @@ export function SummaryScreen({ state }: { state: Pick<ConnectedPageState, "sele
     <button className="summary-refresh" disabled={refreshing || !selectedTeamId} onClick={() => {
       void queryClient.invalidateQueries({ queryKey: ["teams", selectedTeamId, "decisions"] });
     }}><Icon name="refresh" size={14}/>{refreshing ? "更新中…" : "まとめを更新"}</button>
-    {selectedTeamId && <FinalTeamSummary teamId={selectedTeamId} active={teamDetail.data?.status === "active"}/>}
+    {selectedTeamId && <FinalTeamSummary teamId={selectedTeamId} active={teamDetail.data?.status === "active"}
+      canGenerate={teamDetail.data?.can_generate_final_summary === true}/>}
   </div>;
 }
