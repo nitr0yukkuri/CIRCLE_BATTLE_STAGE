@@ -24,7 +24,7 @@ import type { CSSProperties } from "react";
 export default function ConnectedPage() {
   const state = useConnectedPage();
   const { shellRef, keyboardOffset } = useMobileInput();
-  const { page, pageTransition, selectedTeamId, isAuthenticated, reply, setReply, replyMention, chatInput, setChatInput, showTeamMembers, setShowTeamMembers, showDraftList, setShowDraftList, toast, teamMembersToggleRef, teamMembersPopoverRef, navigate, goBack, focusReplyInput, me, teamDetail, createIdeaMutation, proposalMutation, messageMutation, submitReply, handleReplyKeyDown, submitMessage, activeIdea, replyTarget, replyColors, ownName, teamName, nav, isTeamScreen, bottomHidden, pageTitle, pullDistance, isRefreshing, editingIdea, closeEditingIdea, updateIdeaMutation } = state;
+  const { page, pageTransition, selectedTeamId, isAuthenticated, identityDisplayName, reply, setReply, replyMention, chatInput, setChatInput, showTeamMembers, setShowTeamMembers, showDraftList, setShowDraftList, toast, teamMembersToggleRef, teamMembersPopoverRef, navigate, goBack, focusReplyInput, me, teamDetail, createIdeaMutation, proposalMutation, messageMutation, submitReply, handleReplyKeyDown, submitMessage, activeIdea, replyTarget, replyColors, ownName, teamName, nav, isTeamScreen, bottomHidden, pageTitle, pullDistance, isRefreshing, editingIdea, closeEditingIdea, updateIdeaMutation } = state;
   if (page === "login") return <LoginScreen state={state}/>;
   return <main className="viewport"><section ref={shellRef} style={{ "--keyboard-offset": `${keyboardOffset}px` } as CSSProperties} className={`app-shell ${pageTransition ? `page-transition-${pageTransition}` : ""} ${keyboardOffset > 0 ? "keyboard-open" : ""}`}>
     {isTeamScreen ? <header className="topbar team-topbar talk-topbar">
@@ -36,6 +36,7 @@ export default function ConnectedPage() {
     </header> : <Header title={pageTitle}
       onBack={["myIdeas", "saved", "applications"].includes(page) ? () => goBack("account") : ["detail", "account", "userProfile"].includes(page) ? () => goBack("home") : undefined}
       onProfile={["home", "search", "notifications", "groups"].includes(page) ? () => navigate("account") : undefined}
+      profileLabel={isAuthenticated ? identityDisplayName || me.data?.full_name || me.data?.username || me.data?.anonymous_name || "匿名ユーザー" : "匿名ユーザー"}
       right={page === "post" ? <button className="draft-button" disabled={createIdeaMutation.isPending} onClick={() => setShowDraftList(true)}>下書き</button> : undefined}/>}
     {isTeamScreen && showTeamMembers && <div ref={teamMembersPopoverRef} className="team-members-popover" aria-label="現在のチームメンバー">
       {(teamDetail.data?.members ?? []).map(member => {

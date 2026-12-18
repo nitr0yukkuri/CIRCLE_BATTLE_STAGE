@@ -54,8 +54,8 @@ export function replayActionAnimation(button: HTMLButtonElement) {
   icon.classList.add("is-pop");
 }
 
-export function Header({ title = "waku", onBack, onProfile, right }: { title?: string; onBack?: () => void; onProfile?: () => void; right?: React.ReactNode }) {
-  return <header className="topbar">{onBack && <button className="icon-button back-button" aria-label="戻る" onClick={onBack}><Icon name="back" /></button>}<div className="brand-title">{title}</div><div className="topbar-actions">{right}{onProfile && <button className="profile-button" aria-label="アカウント" onClick={onProfile}>匿</button>}</div></header>;
+export function Header({ title = "waku", onBack, onProfile, profileLabel = "匿", right }: { title?: string; onBack?: () => void; onProfile?: () => void; profileLabel?: string; right?: React.ReactNode }) {
+  return <header className="topbar">{onBack && <button className="icon-button back-button" aria-label="戻る" onClick={onBack}><Icon name="back" /></button>}<div className="brand-title">{title}</div><div className="topbar-actions">{right}{onProfile && <button className="profile-button" aria-label="アカウント" onClick={onProfile}>{profileLabel.slice(0, 1)}</button>}</div></header>;
 }
 
 export function Tabs({ items, selected, onSelect, className = "" }: { items: string[]; selected: string; onSelect: (value: string) => void; className?: string }) {

@@ -40,9 +40,8 @@
 .invite-actions { margin: 9px 0 0 40px; }
 .accept-button { background: #e7f7ed; color: #24895e; border: 1px solid #9dcead; }
 .decline-button { min-width: 64px; border-color: #c3c7cd; background: transparent; }
-.group-search { margin-bottom: 14px; }
 .group-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 78px; position: relative; padding: 12px 16px 12px 2px; text-align: left; border: 0; border-bottom: 1px solid #e5e6e9; background: transparent; }
-.group-row .team-mark { width: 46px; height: 46px; background: #a98548; font-size: 15px; }
+.group-row .team-mark { width: 46px; height: 46px; font-size: 15px; }
 .group-row-copy { min-width: 0; flex: 1; display: grid; gap: 5px; }
 .group-row-copy b { font-size: 15px; font-weight: 600; }
 .group-row-copy small { overflow: hidden; color: #858991; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
