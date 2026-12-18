@@ -84,6 +84,7 @@ export function useConnectedPage() {
   const syncedIdentityName = useRef<string | null>(null);
   const scrollViewKey = JSON.stringify([page, selectedIdeaId, selectedTeamId, selectedProfileId, page === "home" ? homeTab : null]);
   const { screenScrollRef, rememberScrollPosition, scrollToTop } = useScreenScroll(scrollViewKey);
+  const initiallyScrolledTalkTeams = useRef(new Set<string>());
 
   const notify = (message: string) => {
     setToast(message);
@@ -273,6 +274,17 @@ export function useConnectedPage() {
       .catch(() => notify("Microsoftアカウント名をチーム用プロフィールに同期できませんでした"));
   }, [authReady, identityDisplayName, isAuthenticated, me.data, me.isSuccess, notify, queryClient]);
   const { teams, teamDetail, teamMessages } = useTeamQueries({ isAuthenticated, authReady, selectedTeamId, isTalk: page === "talk" });
+  useEffect(() => {
+    if (page !== "talk" || !selectedTeamId || teamDetail.isPending || teamDetail.isError || teamMessages.isPending || teamMessages.isError || initiallyScrolledTalkTeams.current.has(selectedTeamId)) return;
+    const scroll = screenScrollRef.current;
+    if (!scroll) return;
+    const frame = window.requestAnimationFrame(() => {
+      scroll.scrollTop = scroll.scrollHeight;
+      initiallyScrolledTalkTeams.current.add(selectedTeamId);
+      rememberScrollPosition();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [page, selectedTeamId, teamDetail.isPending, teamDetail.isError, teamMessages.isPending, teamMessages.isError, teamMessages.data?.items.length, screenScrollRef, rememberScrollPosition]);
   const { notifications, invitations } = useNotificationQueries(isAuthenticated, page === "notifications");
   const { applications } = useApplicationQueries({ isAuthenticated, authReady });
 
