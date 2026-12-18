@@ -11,14 +11,12 @@ export function useTeamMutations({ selectedTeamId, setChatInput, notify }: {
   const queryClient = useQueryClient();
   const messageMutation = useMutation({
     mutationFn: (body: string) => teamsApi.sendTeamMessage(selectedTeamId, body, crypto.randomUUID()),
-    onSuccess: () => { setChatInput(""); void queryClient.invalidateQueries({ queryKey: ["teams", selectedTeamId, "messages"] }); },
+    onSuccess: () => {
+      setChatInput("");
+      void queryClient.invalidateQueries({ queryKey: ["teams", selectedTeamId, "messages"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams", selectedTeamId, "decisions"] });
+    },
     onError: error => notify(errorMessage(error)),
   });
-  const summaryMutation = useMutation({ mutationFn: ({ teamId, title }: { teamId: string; title: string }) => teamsApi.summarizeTeam(teamId, title) });
-  const summaryConsentMutation = useMutation({
-    mutationFn: ({ teamId, consent }: { teamId: string; consent: boolean }) => teamsApi.setTeamSummaryConsent(teamId, consent),
-    onSuccess: (_result, { consent }) => notify(consent ? "AIによるまとめに同意しました" : "同意を取り消しました"),
-    onError: error => notify(errorMessage(error)),
-  });
-  return { messageMutation, summaryMutation, summaryConsentMutation };
+  return { messageMutation };
 }

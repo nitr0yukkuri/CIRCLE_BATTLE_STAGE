@@ -88,6 +88,41 @@ select pg_temp.assert_count((select count(*) from public.teams), 1, 'member read
 insert into public.messages(team_id, sender_id, body)
 values ('a5000000-0000-0000-0000-000000000001', 'a3000000-0000-0000-0000-000000000002', '参加しました');
 select pg_temp.assert_count((select count(*) from public.messages), 1, 'member reads team messages');
+insert into public.decisions(team_id,author_id,title,body,status,source_message_id)
+select team_id,sender_id,'React に決定しました','React に決定しました','decided',id
+from public.messages where body='参加しました';
+select pg_temp.assert_count((select count(*) from public.decisions where status='decided' and removed_at is null), 1, 'member reads recorded decision');
+select pg_temp.assert_denied(
+  $sql$update public.decisions set removed_at=now(),removed_by='a3000000-0000-0000-0000-000000000002' where team_id='a5000000-0000-0000-0000-000000000001'$sql$,
+  'message author cannot remove an idea decision'
+);
+reset role;
+-- Leadership transfer does not transfer the original idea author's permission.
+update public.teams set leader_id='a3000000-0000-0000-0000-000000000002'
+where id='a5000000-0000-0000-0000-000000000001';
+set local role spark_api_authenticated;
+select pg_temp.assert_count((select case when spark_rls.can_remove_team_decision('a5000000-0000-0000-0000-000000000001') then 1 else 0 end), 0, 'new leader cannot remove original author decisions');
+reset role;
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000001","role":"authenticated","email":"a@ecc.ac.jp"}', true);
+set local role spark_api_authenticated;
+select pg_temp.assert_count((select case when spark_rls.can_remove_team_decision('a5000000-0000-0000-0000-000000000001') then 1 else 0 end), 1, 'original author retains decision permission');
+update public.decisions set removed_at=now(),removed_by='a3000000-0000-0000-0000-000000000001'
+where source_message_id in (select id from public.messages where body='参加しました');
+reset role;
+update public.teams set leader_id='a3000000-0000-0000-0000-000000000001'
+where id='a5000000-0000-0000-0000-000000000001';
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000002', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000002","role":"authenticated","email":"b@ecc.ac.jp"}', true);
+set local role spark_api_authenticated;
+-- A retried or edited source must not resurrect a member-removed decision.
+insert into public.decisions(team_id,author_id,title,body,status,source_message_id)
+select team_id,sender_id,'React に決定しました','React に決定しました','decided',id
+from public.messages where body='参加しました'
+on conflict (source_message_id) where source_message_id is not null do update
+set title=excluded.title,body=excluded.body,updated_at=now()
+where public.decisions.removed_at is null;
+select pg_temp.assert_count((select count(*) from public.decisions where removed_at is null), 0, 'removed decision is hidden from summary');
 reset role;
 
 -- Outsider C can see the public idea but cannot discover team membership,
@@ -101,6 +136,7 @@ select pg_temp.assert_count((select count(*) from public.teams), 0, 'outsider ca
 select pg_temp.assert_count((select count(*) from public.team_members), 0, 'outsider cannot see members');
 select pg_temp.assert_count((select count(*) from public.applications), 0, 'outsider cannot see applications');
 select pg_temp.assert_count((select count(*) from public.messages), 0, 'outsider cannot see messages');
+select pg_temp.assert_count((select count(*) from public.decisions), 0, 'outsider cannot see decisions');
 select pg_temp.assert_count((select count(*) from public.notifications), 0, 'outsider cannot see notifications');
 select pg_temp.assert_denied(
   $sql$insert into public.messages(team_id,sender_id,body) values ('a5000000-0000-0000-0000-000000000001','a3000000-0000-0000-0000-000000000003','intrude')$sql$,
@@ -128,4 +164,95 @@ select pg_temp.assert_count((select count(*) from public.ideas where id='a400000
 select pg_temp.assert_count((select case when spark_rls.can_access_idea('a4000000-0000-0000-0000-000000000001') then 1 else 0 end), 1, 'anonymous API can run public image access policy helper');
 select pg_temp.assert_count((select count(*) from public.teams), 0, 'anon cannot see private team');
 select pg_temp.assert_count((select count(*) from public.applications), 0, 'anon cannot see applications');
+reset role;
+
+-- Final summaries stay private and only a member can mark themselves as left.
+savepoint voluntary_leave_test;
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000001","role":"authenticated","email":"a@ecc.ac.jp"}', true);
+set local role spark_api_authenticated;
+select pg_temp.assert_count((select case when spark_rls.lock_team_membership_change('a5000000-0000-0000-0000-000000000001') then 1 else 0 end), 1, 'member can lock own team');
+select pg_temp.assert_denied(
+  $sql$update public.team_members set left_at=now() where team_id='a5000000-0000-0000-0000-000000000001' and user_id='a3000000-0000-0000-0000-000000000002'$sql$,
+  'leader cannot remove another member'
+);
+insert into public.team_final_summaries(team_id,generation_id,requested_by,status)
+values ('a5000000-0000-0000-0000-000000000001','a6000000-0000-0000-0000-000000000001','a3000000-0000-0000-0000-000000000001','pending');
+update public.team_final_summaries set status='ready',text='要約',provider='groq',completed_at=now()
+where team_id='a5000000-0000-0000-0000-000000000001';
+reset role;
+-- A leader can transfer leadership and then leave only their own membership.
+savepoint transfer_leave_test;
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000001","role":"authenticated","email":"a@ecc.ac.jp"}', true);
+set local role spark_api_authenticated;
+update public.team_members set role='leader'
+where team_id='a5000000-0000-0000-0000-000000000001' and user_id='a3000000-0000-0000-0000-000000000002';
+update public.teams set leader_id='a3000000-0000-0000-0000-000000000002'
+where id='a5000000-0000-0000-0000-000000000001';
+update public.team_members set role='member',left_at=now()
+where team_id='a5000000-0000-0000-0000-000000000001' and user_id='a3000000-0000-0000-0000-000000000001';
+select pg_temp.assert_count((select count(*) from public.team_members where left_at is null), 0, 'departed leader loses team access');
+reset role;
+rollback to savepoint transfer_leave_test;
+
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000002', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000002","role":"authenticated","email":"b@ecc.ac.jp"}', true);
+set local role spark_api_authenticated;
+select pg_temp.assert_count((select count(*) from public.team_final_summaries where status='ready' and provider='groq'), 1, 'member reads final summary');
+insert into public.team_ai_consents(team_id,user_id,consented_at)
+values ('a5000000-0000-0000-0000-000000000001','a3000000-0000-0000-0000-000000000002',now());
+update public.team_members set left_at=now()
+where team_id='a5000000-0000-0000-0000-000000000001' and user_id='a3000000-0000-0000-0000-000000000002';
+select pg_temp.assert_count((select count(*) from public.team_final_summaries), 0, 'former member cannot read summary');
+reset role;
+select pg_temp.assert_count((select count(*) from public.team_ai_consents where team_id='a5000000-0000-0000-0000-000000000001' and user_id='a3000000-0000-0000-0000-000000000002' and consented_at is null), 1, 'leaving resets AI consent');
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000003', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000003","role":"authenticated","email":"c@ecc.ac.jp"}', true);
+set local role spark_api_authenticated;
+select pg_temp.assert_count((select count(*) from public.team_final_summaries), 0, 'outsider cannot read final summary');
+select pg_temp.assert_denied(
+  $sql$insert into public.team_final_summaries(team_id,generation_id,requested_by,status) values ('a5000000-0000-0000-0000-000000000001','a6000000-0000-0000-0000-000000000002','a3000000-0000-0000-0000-000000000003','pending')$sql$,
+  'outsider cannot generate a summary'
+);
+reset role;
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000001","role":"authenticated","email":"a@ecc.ac.jp"}', true);
+set local role spark_api_authenticated;
+update public.teams set status='dissolved' where id='a5000000-0000-0000-0000-000000000001';
+select pg_temp.assert_count((select count(*) from public.team_final_summaries where status='ready'), 1, 'member retains dissolved team summary');
+reset role;
+rollback to savepoint voluntary_leave_test;
+
+-- The author loses deletion rights after transferring leadership.
+update public.teams set leader_id='a3000000-0000-0000-0000-000000000002'
+where id='a5000000-0000-0000-0000-000000000001';
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000001","role":"authenticated","email":"a@ecc.ac.jp"}', true);
+set local role spark_api_authenticated;
+select pg_temp.assert_count((select case when spark_rls.can_delete_idea('a4000000-0000-0000-0000-000000000001') then 1 else 0 end), 0, 'former leader cannot delete');
+select pg_temp.assert_count((select case when spark_rls.delete_idea_as_leader('a4000000-0000-0000-0000-000000000001')='forbidden' then 1 else 0 end), 1, 'former leader deletion denied');
+select pg_temp.assert_denied($sql$delete from public.ideas where id='a4000000-0000-0000-0000-000000000001'$sql$, 'direct deletion denied');
+select pg_temp.assert_denied($sql$update public.ideas set deleted_at=now() where id='a4000000-0000-0000-0000-000000000001'$sql$, 'direct soft deletion denied');
+select pg_temp.assert_denied($sql$update public.ideas set status='archived' where id='a4000000-0000-0000-0000-000000000001'$sql$, 'former leader cannot archive');
+select pg_temp.assert_denied($sql$update public.ideas set status='draft',visibility='private' where id='a4000000-0000-0000-0000-000000000001'$sql$, 'former leader cannot hide a team idea');
+reset role;
+
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000002', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000002","role":"authenticated","email":"b@ecc.ac.jp"}', true);
+set local role spark_api_authenticated;
+select pg_temp.assert_count((select case when spark_rls.can_delete_idea('a4000000-0000-0000-0000-000000000001') then 1 else 0 end), 1, 'current leader can delete');
+select pg_temp.assert_count((select case when spark_rls.delete_idea_as_leader('a4000000-0000-0000-0000-000000000001')='deleted' then 1 else 0 end), 1, 'current leader deletes team idea');
+select pg_temp.assert_count((select count(*) from public.ideas where id='a4000000-0000-0000-0000-000000000001' and status='archived' and deleted_at is not null), 1, 'team idea retained as archived history');
+reset role;
+
+-- Before a team exists, the author can delete their own draft.
+insert into public.ideas(id,author_id,title,description,visibility,status)
+values ('a4000000-0000-0000-0000-000000000002','a3000000-0000-0000-0000-000000000001','Draft','Draft','private','draft');
+select set_config('request.jwt.claim.sub', 'a3000000-0000-0000-0000-000000000001', true);
+select set_config('request.jwt.claims', '{"sub":"a3000000-0000-0000-0000-000000000001","role":"authenticated","email":"a@ecc.ac.jp"}', true);
+set local role spark_api_authenticated;
+select pg_temp.assert_count((select case when spark_rls.delete_idea_as_leader('a4000000-0000-0000-0000-000000000002')='deleted' then 1 else 0 end), 1, 'author deletes unteamed draft');
+reset role;
+
 rollback;

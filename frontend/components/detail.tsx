@@ -27,10 +27,9 @@ export function IdeaDetailView({ idea, replyCount, isOwner, ownSkill, applicatio
       <div className="detail-stats">
         <button aria-label="アイデアに返信" onClick={onDirectReply}><Icon name="chat" size={18}/> {replyCount}</button>
         <button className={idea.is_liked ? "liked" : ""} aria-label="いいね" aria-pressed={idea.is_liked} onClick={event => { if (!idea.is_liked) replayActionAnimation(event.currentTarget); onLike(); }}><span className="action-icon action-icon-like" onAnimationEnd={event => event.currentTarget.classList.remove("is-pop")}><Icon name="heart" size={19} filled={idea.is_liked}/></span> {idea.likes}</button>
-        {isOwner ? <>
-          <button className="owner-post-action" aria-label="投稿を編集" onClick={onEdit}><Icon name="edit" size={17}/>編集</button>
-          <button className="owner-post-action delete-post-action" aria-label="投稿を削除" onClick={onDelete}><Icon name="trash" size={17}/>削除</button>
-        </> : <button className={idea.is_bookmarked ? "saved" : ""} aria-label="保存" aria-pressed={idea.is_bookmarked} onClick={event => { if (!idea.is_bookmarked) replayActionAnimation(event.currentTarget); onSave(); }}><span className="action-icon action-icon-save" onAnimationEnd={event => event.currentTarget.classList.remove("is-pop")}><Icon name="bookmark" size={18} filled={idea.is_bookmarked}/></span> {idea.is_bookmarked ? "保存済み" : "保存"}</button>}
+        {isOwner ? <button className="owner-post-action" aria-label="投稿を編集" onClick={onEdit}><Icon name="edit" size={17}/>編集</button>
+          : <button className={idea.is_bookmarked ? "saved" : ""} aria-label="保存" aria-pressed={idea.is_bookmarked} onClick={event => { if (!idea.is_bookmarked) replayActionAnimation(event.currentTarget); onSave(); }}><span className="action-icon action-icon-save" onAnimationEnd={event => event.currentTarget.classList.remove("is-pop")}><Icon name="bookmark" size={18} filled={idea.is_bookmarked}/></span> {idea.is_bookmarked ? "保存済み" : "保存"}</button>}
+        {idea.can_delete && onDelete && <button className="owner-post-action delete-post-action" aria-label="投稿を削除" onClick={onDelete}><Icon name="trash" size={17}/>削除</button>}
       </div>
       {isOwner && idea.status === "recruiting" && onCloseRecruitment && <button className="primary-button detail-join recruitment-close-button"
         type="button" disabled={closeRecruitmentPending} onClick={onCloseRecruitment}>募集を終了する</button>}

@@ -19,6 +19,7 @@ export type Idea = {
   author_skills?: string[];
   is_liked: boolean;
   is_bookmarked: boolean;
+  can_delete: boolean;
 };
 
 export type Proposal = {
@@ -76,7 +77,14 @@ export type TeamMember = {
   role: string;
   joined_at: string;
 };
-export type TeamDetail = Team & { members: TeamMember[] };
+export type TeamDetail = Team & { members: TeamMember[]; can_remove_decisions: boolean };
+export type TeamAIConsent = { consent: boolean; all_consented: boolean };
+export type TeamFinalSummary = {
+  status: "pending" | "ready" | "failed";
+  text: string | null;
+  provider: string | null;
+  completed_at: string | null;
+};
 export type TeamDecision = {
   id: string;
   title: string;
@@ -86,6 +94,7 @@ export type TeamDecision = {
   author_name: string;
   created_at: string;
   updated_at: string;
+  source_message_id: string | null;
 };
 export type TeamMessage = {
   id: string;
