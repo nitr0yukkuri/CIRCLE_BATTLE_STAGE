@@ -9,7 +9,7 @@ export function AccountScreen({ state }: { state: Pick<ConnectedPageState, "isAu
   const displayName = isAuthenticated
     ? identityDisplayName || me.data?.full_name || me.data?.username || me.data?.anonymous_name || "匿名ユーザー"
     : "匿名ユーザー";
-  return (<><div className="account-profile"><div className="account-avatar">{displayName.slice(0, 1)}</div><div><h2>{displayName}</h2><p>{!authReady ? "ログイン状態を確認しています" : isAuthenticated ? <>Microsoft アカウントでログイン中</> : "アカウント情報はログイン後に表示されます"}</p></div></div>
+  return (<><div className="account-profile"><div className="account-avatar">{displayName.slice(0, 1)}</div><div><h2>{displayName}</h2><p>{!authReady ? "ログイン状態を確認しています" : isAuthenticated ? "Microsoft アカウントでログイン中" : "アカウント情報はログイン後に表示されます"}</p></div></div>
         <div className="skill-section"><h2>得意分野</h2>{skillOptions.map(skill => <label className="skill-option" key={skill}>
           <input type="radio" name="skill" value={skill} checked={ownSkill === skill}
             disabled={!isAuthenticated || !skills.isSuccess || skillMutation.isPending} onChange={() => skillMutation.mutate(skill)}/>
