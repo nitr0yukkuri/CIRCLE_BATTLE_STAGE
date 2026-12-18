@@ -7,7 +7,6 @@ export type PageTransition = "forward" | "back";
 
 export function usePageTransition(page: string) {
   const [pageTransition, setPageTransition] = useState<PageTransition | null>(null);
-  const pendingRouteTransition = useRef<PageTransition | null>(null);
   const viewTransitionId = useRef(0);
 
   function runPageTransition(direction: PageTransition, update: () => void) {
@@ -47,5 +46,5 @@ export function usePageTransition(page: string) {
     return () => window.clearTimeout(timer);
   }, [page, pageTransition]);
 
-  return { pageTransition, setPageTransition, pendingRouteTransition, runPageTransition };
+  return { pageTransition, setPageTransition, runPageTransition };
 }
