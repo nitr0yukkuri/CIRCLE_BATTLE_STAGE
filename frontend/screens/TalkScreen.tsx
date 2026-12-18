@@ -42,7 +42,7 @@ export function TalkScreen({ state }: { state: Pick<ConnectedPageState, "me" | "
   const todayKey = messageDateKey(today);
   const yesterdayKey = messageDateKey(new Date(today.getTime() - 24 * 60 * 60 * 1000));
 
-  return (<>{teamDetail.isPending || teamMessages.isPending ? <LoadingState>トークを読み込んでいます…</LoadingState> : <><aside className="conversation-context"><Icon name="megaphone" size={18} strokeWidth={1.9}/><span>トークの「〜に決定しました」「決定：…」などを記録します</span></aside><div className="messages-list">{messages.map((message, index) => {
+  return (<>{teamDetail.isPending || teamMessages.isPending ? <LoadingState>トークを読み込んでいます…</LoadingState> : <><aside className="conversation-context"><Icon name="megaphone" size={18} strokeWidth={1.9}/><span>トークの「〜に決定しました」「決定…」などを記録します</span></aside><div className="messages-list">{messages.map((message, index) => {
     const sentAt = new Date(message.created_at);
     const dateKey = messageDateKey(sentAt);
     const previousMessage = index > 0 ? messages[index - 1] : undefined;
