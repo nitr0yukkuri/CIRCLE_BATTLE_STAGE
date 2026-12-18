@@ -31,7 +31,7 @@ button { color: inherit; cursor: pointer; }
 .back-button { margin-left: -10px; }
 .notification-dot { position: absolute; right: 6px; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: #60b78c; border: 1px solid white; }
 .draft-button { border: 0; background: transparent; padding: 8px 0; color: #50535a; font-size: 13px; }
-.team-mark { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; background: #2f429f; color: white; font-weight: 700; font-size: 14px; flex: 0 0 auto; }
+.team-mark { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; background: #a98548; color: white; font-weight: 700; font-size: 14px; flex: 0 0 auto; }
 .team-topbar { gap: 8px; padding-left: 18px; }
 .team-topbar .back-button { width: 20px; margin-left: -10px; }
 .team-heading { min-width: 0; display: grid; gap: 2px; }
