@@ -1,5 +1,6 @@
 
-.group-search-sticky { position: sticky; top: 0; z-index: 4; margin: -14px -17px 14px; padding: 14px 17px 0; background: var(--canvas); }
+.group-fixed-controls { position: absolute; z-index: 4; top: var(--topbar-height); left: 0; right: 0; height: 72px; padding: 14px 17px; background: var(--canvas); }
+.screen-scroll.scroll-groups { top: calc(var(--topbar-height) + 72px); padding-top: 0; }
 .group-search { margin-bottom: 0; }
 .group-title { width: 100%; border: 0; background: transparent; margin-top: 13px; display: flex; align-items: center; justify-content: space-between; text-align: left; font-size: 17px; font-weight: 650; }
 .group-title svg { transform: rotate(180deg); color: #8a8d93; }

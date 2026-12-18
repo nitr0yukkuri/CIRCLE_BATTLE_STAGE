@@ -4,7 +4,7 @@ import { Avatar,Header,Icon,RandomAnonymousAvatar,Tabs } from "@/components/shar
 import { AccountScreen } from "@/screens/AccountScreen";
 import { ApplicationsScreen } from "@/screens/ApplicationsScreen";
 import { DetailScreen } from "@/screens/DetailScreen";
-import { GroupsScreen } from "@/screens/GroupsScreen";
+import { GroupSearchControl,GroupsScreen } from "@/screens/GroupsScreen";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { LoginScreen } from "@/screens/LoginScreen";
 import { MyIdeasScreen } from "@/screens/MyIdeasScreen";
@@ -12,7 +12,7 @@ import { NotificationsScreen } from "@/screens/NotificationsScreen";
 import { DraftListModal } from "@/screens/DraftListModal";
 import { PostScreen } from "@/screens/PostScreen";
 import { SavedScreen } from "@/screens/SavedScreen";
-import { SearchScreen } from "@/screens/SearchScreen";
+import { SearchControls,SearchScreen } from "@/screens/SearchScreen";
 import { SummaryScreen } from "@/screens/SummaryScreen";
 import { TalkScreen } from "@/screens/TalkScreen";
 import { TeamIdeaScreen } from "@/screens/TeamIdeaScreen";
@@ -48,7 +48,9 @@ export default function ConnectedPage() {
     </div>}
     {isTeamScreen && <Tabs className="team-tabs" items={["トーク", "アイデア詳細", "まとめ"]} selected={page === "talk" ? "トーク" : page === "teamIdea" ? "アイデア詳細" : "まとめ"}
       onSelect={value => navigate(value === "トーク" ? "talk" : value === "アイデア詳細" ? "teamIdea" : "summary", { team: selectedTeamId }, true)}/>}
-    <div ref={state.screenScrollRef} className={`screen-scroll ${page === "post" ? "scroll-post" : ""} ${page === "talk" ? "scroll-chat" : ""} ${page === "teamIdea" ? "scroll-team-idea" : ""} ${page === "summary" ? "scroll-summary" : ""} ${page === "detail" ? "scroll-detail" : ""} ${["account", "myIdeas", "saved", "applications"].includes(page) ? "scroll-account" : ""} ${page === "userProfile" ? "scroll-profile" : ""}`} key={page}>
+    {page === "search" && <SearchControls state={state}/>}
+    {page === "groups" && <GroupSearchControl state={state}/>}
+    <div ref={state.screenScrollRef} className={`screen-scroll ${page === "post" ? "scroll-post" : ""} ${page === "search" ? "scroll-search" : ""} ${page === "groups" ? "scroll-groups" : ""} ${page === "talk" ? "scroll-chat" : ""} ${page === "teamIdea" ? "scroll-team-idea" : ""} ${page === "summary" ? "scroll-summary" : ""} ${page === "detail" ? "scroll-detail" : ""} ${["account", "myIdeas", "saved", "applications"].includes(page) ? "scroll-account" : ""} ${page === "userProfile" ? "scroll-profile" : ""}`} key={page}>
       {(page === "home" || page === "search") && <div className={`pull-refresh-indicator ${isRefreshing ? "is-refreshing" : ""}`} style={{ height: `${isRefreshing ? 42 : pullDistance}px` }} role="status" aria-live="polite" aria-label={isRefreshing ? "更新中" : undefined} aria-hidden={!isRefreshing}>
         <span style={{ transform: isRefreshing ? undefined : `rotate(${pullDistance * 6}deg)` }}><Icon name="refresh" size={16}/></span>
       </div>}

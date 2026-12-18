@@ -3,7 +3,8 @@
 .search-box > svg { color: #6d7179; flex: 0 0 auto; }
 .search-box input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 15px; }
 .search-box input::placeholder, .text-input::placeholder, .message-composer input::placeholder, .reply-composer input::placeholder { color: #a2a4a9; }
-.search-controls-sticky { position: sticky; top: 0; z-index: 4; margin: -14px -17px 0; padding: 14px 17px 0; background: var(--canvas); }
+.search-fixed-controls { position: absolute; z-index: 4; top: var(--topbar-height); left: 0; right: 0; height: 107px; padding: 14px 17px 0; background: var(--canvas); }
+.screen-scroll.scroll-search { top: calc(var(--topbar-height) + 107px); padding-top: 0; }
 .clear-button { border: 0; padding: 4px; background: transparent; color: #777; display: grid; place-items: center; }
 .filter-button { width: 34px; height: 34px; flex: 0 0 auto; border: 0; border-radius: 50%; display: grid; place-items: center; background: #171719; color: white; }
 .chips-row { display: flex; gap: 8px; overflow: auto; padding: 13px 0 5px; scrollbar-width: none; }

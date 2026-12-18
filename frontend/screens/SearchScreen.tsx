@@ -4,13 +4,9 @@ import { EmptyState,errorMessage,Icon,LoadingState,SearchBox,TagPicker } from "@
 import { tagOptions } from "@/screens/constants";
 import type { ConnectedPageState } from "@/screens/useConnectedPage";
 
-export function SearchScreen({ state }: { state: Pick<ConnectedPageState, "query" | "setQuery" | "selectedTags" | "notify" | "toggleTag" | "hasSearchCriteria" | "searchState" | "searchResults" | "renderFeed"> }) {
-  const { query, setQuery, selectedTags, notify, toggleTag, hasSearchCriteria, searchState, searchResults, renderFeed } = state;
+export function SearchScreen({ state }: { state: Pick<ConnectedPageState, "notify" | "hasSearchCriteria" | "searchState" | "searchResults" | "renderFeed"> }) {
+  const { notify, hasSearchCriteria, searchState, searchResults, renderFeed } = state;
   return (<>
-        <div className="search-controls-sticky">
-          <SearchBox value={query} onChange={setQuery} placeholder="アイデアを検索" clearable/>
-          <TagPicker tags={tagOptions} selected={selectedTags} onToggle={toggleTag}/>
-        </div>
         {!hasSearchCriteria ? <EmptyState title="アイデアを検索してみましょう" detail="キーワードを入力するか、タグを選んで検索できます。"/>
           : searchState.isPending ? <LoadingState>検索しています…</LoadingState>
           : searchState.isLoadingError ? <EmptyState title="検索に失敗しました" detail={errorMessage(searchState.error)}/> : <>
@@ -22,4 +18,12 @@ export function SearchScreen({ state }: { state: Pick<ConnectedPageState, "query
               onClick={() => void searchState.fetchNextPage()}>{searchState.isFetchingNextPage ? "読み込んでいます…" : "検索結果をさらに表示"}</button>}
           </>}
       </>);
+}
+
+export function SearchControls({ state }: { state: Pick<ConnectedPageState, "query" | "setQuery" | "selectedTags" | "toggleTag"> }) {
+  const { query, setQuery, selectedTags, toggleTag } = state;
+  return <div className="search-fixed-controls">
+    <SearchBox value={query} onChange={setQuery} placeholder="アイデアを検索" clearable/>
+    <TagPicker tags={tagOptions} selected={selectedTags} onToggle={toggleTag}/>
+  </div>;
 }
