@@ -15,6 +15,7 @@ export function useTeamMutations({ selectedTeamId, setChatInput, notify }: {
       setChatInput("");
       void queryClient.invalidateQueries({ queryKey: ["teams", selectedTeamId, "messages"] });
       void queryClient.invalidateQueries({ queryKey: ["teams", selectedTeamId, "decisions"] });
+      void queryClient.invalidateQueries({ queryKey: ["teams", "mine"] });
     },
     onError: error => notify(errorMessage(error)),
   });

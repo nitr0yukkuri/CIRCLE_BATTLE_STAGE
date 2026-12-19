@@ -14,6 +14,7 @@ class Connection(Protocol):
 
 
 class DatabaseError(Exception):
-    def __init__(self, sqlstate: str | None = None):
+    def __init__(self, sqlstate: str | None = None, *, usage_limit_exceeded: bool = False):
         self.sqlstate = sqlstate
+        self.usage_limit_exceeded = usage_limit_exceeded
         super().__init__("Database operation failed")
