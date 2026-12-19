@@ -28,6 +28,11 @@
 .decision-history { margin: 0 0 20px; }
 .decision-history > h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
 .decision-history > .muted-copy { margin: 0 0 14px; line-height: 1.6; }
+.decision-item { position: relative; }
+.decision-item-removable h4 { padding-right: 32px; }
+.decision-delete-button { position: absolute; top: 7px; right: 8px; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #a54e54; }
+.decision-delete-button:hover:not(:disabled) { background: #fbf0f1; }
+.decision-delete-button:disabled { opacity: .55; cursor: wait; }
 .decision-item h4 { margin: 0 0 4px; font-size: 15px; overflow-wrap: anywhere; }
 .decision-item small { color: #686c74; }
 .decision-item details { margin: 8px 0; font-size: 13px; color: #686c74; }
@@ -41,12 +46,17 @@
 .final-team-summary { margin: 22px 0; padding-top: 16px; border-top: 1px solid #dfe2e6; }
 .final-team-summary h3 { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
 .final-team-summary > .muted-copy { margin: 0 0 16px; line-height: 1.6; }
-.final-summary-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.final-summary-card { display: flow-root; margin-bottom: 16px; }
+.final-summary-text { color: #171719 !important; white-space: pre-wrap; overflow-wrap: anywhere; }
+.summary-copy-button { float: right; width: 30px; height: 30px; display: grid; place-items: center; margin: -5px -6px 3px 8px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #747982; }
+.summary-copy-button:hover { background: #f2f3f5; color: #33363c; }
+.summary-copy-button.is-copied { color: #2e8b65; }
 .summary-consent { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 14px; }
 .summary-generate { width: 100%; }
 .summary-generate:disabled { background: #d6d8dc; color: #62666d; box-shadow: none; cursor: wait; transform: none; }
 .summary-generate:disabled:hover { background: #d6d8dc; transform: none; }
 .team-leave { border-top: 1px solid #dfe2e6; padding-top: 16px; }
+.team-leave .owner-post-action { text-decoration: underline; text-underline-offset: 3px; }
 .team-leave label { display: grid; gap: 6px; margin: 10px 0; font-size: 14px; }
 .team-leave select { padding: 8px; border: 1px solid #d9dce2; border-radius: 8px; }
 .toast { position: absolute; z-index: 10; left: 50%; bottom: 92px; transform: translateX(-50%); max-width: calc(100% - 30px); padding: 10px 15px; border-radius: 99px; background: #25262a; color: white; box-shadow: 0 4px 14px #0003; white-space: nowrap; font-size: 13px; animation: toast-in .2s ease-out; }

@@ -3,14 +3,14 @@
 import { ApiError,sparkApi } from "@/lib/api";
 import type { Idea } from "@/lib/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft,Bell,Bookmark,Check,ChevronDown,ChevronRight,Heart,Home,Image as ImageIcon,Megaphone,MessageCircle,Pencil,Plus,RefreshCw,Reply,Search,Send,Sparkles,Trash2,Upload,UserRound,UserRoundMinus,UserRoundPlus,UsersRound,X } from "lucide-react";
+import { ArrowLeft,Bell,Bookmark,Check,ChevronDown,ChevronRight,Copy,Heart,Home,Image as ImageIcon,LogOut,Megaphone,MessageCircle,Pencil,Plus,RefreshCw,Reply,Search,Send,Sparkles,Trash2,Upload,UserRound,UserRoundMinus,UserRoundPlus,UsersRound,X } from "lucide-react";
 import { useEffect,useId,useLayoutEffect,useRef,useState } from "react";
 
 export const anonymousAvatarPalette = ["#4F46E5", "#0F766E", "#BE185D", "#B45309", "#7C3AED", "#047857", "#0369A1", "#A21CAF"];
 const iconComponents = {
   home: Home, search: Search, plus: Plus, group: UsersRound, bell: Bell, reply: Reply, addUser: UserRoundPlus, removeUser: UserRoundMinus, back: ArrowLeft,
-  send: Send, chat: MessageCircle, bookmark: Bookmark, heart: Heart, photo: ImageIcon, upload: Upload, spark: Sparkles, close: X, check: Check, edit: Pencil, trash: Trash2,
-  chevronDown: ChevronDown, chevronRight: ChevronRight, refresh: RefreshCw, megaphone: Megaphone,
+  send: Send, chat: MessageCircle, bookmark: Bookmark, heart: Heart, photo: ImageIcon, upload: Upload, spark: Sparkles, close: X, check: Check, copy: Copy, edit: Pencil, trash: Trash2,
+  chevronDown: ChevronDown, chevronRight: ChevronRight, refresh: RefreshCw, megaphone: Megaphone, logOut: LogOut,
 } as const;
 type IconName = keyof typeof iconComponents;
 
@@ -25,6 +25,10 @@ export function randomAvatarColor() {
 
 export function ideaAvatarColor(ideaId: string) {
   return anonymousAvatarPalette[paletteIndex(ideaId)];
+}
+
+export function teamAvatarColor(teamId: string) {
+  return anonymousAvatarPalette[paletteIndex(teamId)];
 }
 
 export const defaultApplicationMessage = "一緒に作りたいです。参加を希望します。";
