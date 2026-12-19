@@ -81,7 +81,7 @@ select pg_temp.assert_count((select count(*) from public.idea_tags where idea_id
 select pg_temp.assert_count((select count(*) from public.idea_tags where idea_id = '20000000-0000-0000-0000-000000000003'), 0, 'other private tags');
 insert into public.idea_tags (idea_id, tag_id) values ('20000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002');
 select pg_temp.assert_denied($sql$insert into public.idea_tags (idea_id, tag_id) values ('20000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000002')$sql$, 'other user tag');
-insert into public.idea_images (idea_id, storage_path) values ('20000000-0000-0000-0000-000000000002', 'rls-test-own-new');
+insert into public.idea_images (idea_id, storage_path) values ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001/20000000-0000-0000-0000-000000000002/new.png');
 select pg_temp.assert_denied($sql$insert into public.idea_images (idea_id, storage_path) values ('20000000-0000-0000-0000-000000000003', 'rls-test-other-new')$sql$, 'other user image');
 insert into public.idea_versions (idea_id, title, description) values ('20000000-0000-0000-0000-000000000002', 'new', 'new');
 select pg_temp.assert_denied($sql$insert into public.idea_versions (idea_id, title, description) values ('20000000-0000-0000-0000-000000000003', 'new', 'new')$sql$, 'other user version');

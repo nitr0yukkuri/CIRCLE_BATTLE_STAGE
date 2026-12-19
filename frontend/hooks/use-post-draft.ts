@@ -32,7 +32,7 @@ export function usePostDraft() {
     if (savedImageCount + selectedImages.length + next.length > 5) { notify("画像は最大5枚までです"); return; }
     if (next.some(file => !["image/jpeg", "image/png", "image/webp"].includes(file.type))) { notify("JPEG、PNG、WebP画像を選んでください"); return; }
     if (next.some(file => file.size > 10 * 1024 * 1024)) { notify("画像は1枚10MB以下にしてください"); return; }
-    setSelectedImages(next);
+    setSelectedImages(current => [...current, ...next]);
   }
   return { title, setTitle, description, setDescription, draftTags, setDraftTags, editingIdea, setEditingIdea,
     selectedImages, setSelectedImages, savedDraftId, setSavedDraftId, activeDraft, setActiveDraft,

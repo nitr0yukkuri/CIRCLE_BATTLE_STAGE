@@ -22,7 +22,6 @@ export function useIdeaMutations({ title, description, draftTags, selectedImages
     mutationFn: async (input: {
       ideaId: string; title: string; description: string; tags: string[]; newImages: File[];
       imagePathsToKeep?: string[]; imagePathsToRemove: string[];
-      original: { title: string; description: string; tags: string[]; imagePaths: string[] };
     }) => {
       const fields = { title: input.title, description: input.description, tags: input.tags };
       if (input.imagePathsToKeep === undefined) {
@@ -32,27 +31,18 @@ export function useIdeaMutations({ title, description, draftTags, selectedImages
 
       const keepPaths = input.imagePathsToKeep;
       const allocatedPaths: string[] = [];
-      const needsTemporaryRemoval = input.newImages.length > 0 && input.original.imagePaths.length + input.newImages.length > 5;
-      if (needsTemporaryRemoval) await ideasApi.updateIdea(input.ideaId, { ...fields, image_paths: keepPaths });
-
       try {
         for (const file of input.newImages) {
-          await ideasApi.uploadIdeaImage(input.ideaId, file, path => allocatedPaths.push(path), "画像をアップロードできませんでした。");
+          allocatedPaths.push(await ideasApi.uploadIdeaImage(input.ideaId, file));
         }
         await ideasApi.updateIdea(input.ideaId, { ...fields, image_paths: [...keepPaths, ...allocatedPaths] });
       } catch (error) {
-        if (needsTemporaryRemoval || allocatedPaths.length > 0) {
-          await ideasApi.updateIdea(input.ideaId, {
-            title: input.original.title, description: input.original.description, tags: input.original.tags,
-            image_paths: input.original.imagePaths,
-          }).catch(() => undefined);
-          await ideasApi.deleteIdeaImageObjects(allocatedPaths).catch(() => undefined);
-        }
+        await ideasApi.deleteUnattachedIdeaImages(input.ideaId, allocatedPaths).catch(() => undefined);
         throw error;
       }
 
       let imageCleanupFailed = false;
-      try { await ideasApi.deleteIdeaImageObjects(input.imagePathsToRemove); }
+      try { await ideasApi.deleteUnattachedIdeaImages(input.ideaId, input.imagePathsToRemove); }
       catch { imageCleanupFailed = true; }
       return { imageCleanupFailed };
     },
@@ -88,9 +78,20 @@ export function useIdeaMutations({ title, description, draftTags, selectedImages
       const draft = savedDraftIdRef.current ? await ideasApi.updateIdeaDraft(savedDraftIdRef.current, input) : await ideasApi.createIdea({ ...input, status: "draft", max_members: 4 });
       savedDraftIdRef.current = draft.id;
       setSavedDraftId(draft.id);
-      for (const file of selectedImages) {
-        await ideasApi.uploadIdeaImage(draft.id, file);
-        setSelectedImages(files => files.filter(item => item !== file));
+      setActiveDraft(draft);
+      if (selectedImages.length) {
+        if (draft.image_positions.length + selectedImages.length > 5) throw new Error("画像は最大5枚までです。");
+        const uploaded: string[] = [];
+        try {
+          const existing = await Promise.all(draft.image_positions.map(async position => (await ideasApi.ideaImagePath(draft.id, position)).storage_path));
+          for (const file of selectedImages) uploaded.push(await ideasApi.uploadIdeaImage(draft.id, file));
+          const updated = await ideasApi.updateIdea(draft.id, { ...input, image_paths: [...existing, ...uploaded] });
+          setActiveDraft(updated);
+          setSelectedImages([]);
+        } catch (error) {
+          await ideasApi.deleteUnattachedIdeaImages(draft.id, uploaded).catch(() => undefined);
+          throw error;
+        }
       }
       if (publish) return ideasApi.publishIdea(draft.id);
       return selectedImages.length ? ideasApi.idea(draft.id) : draft;

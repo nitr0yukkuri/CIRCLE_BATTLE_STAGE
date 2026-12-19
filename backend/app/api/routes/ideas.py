@@ -325,6 +325,19 @@ def _set_tags(connection: Connection, idea_id: str, tags: list[str]) -> None:
 def _set_images(connection: Connection, user_id: UUID, idea_id: str, paths: list[str]) -> None:
     if len(paths) > 5 or any(not path.startswith(f"{user_id}/") or len(path) > 500 for path in paths):
         raise HTTPException(status_code=422, detail="Image paths must belong to the current user; up to five images are allowed")
+    if len(set(paths)) != len(paths):
+        raise HTTPException(status_code=422, detail="Duplicate image paths are not allowed")
+    if paths:
+        existing = {row["storage_path"] for row in connection.execute(
+            "select storage_path from public.idea_images where idea_id=%s", (idea_id,),
+        ).fetchall()}
+        for path in paths:
+            if path not in existing:
+                uploaded = connection.execute(
+                    "select spark_rls.is_uploaded_idea_image(%s::uuid,%s::text) as uploaded", (idea_id,path),
+                ).fetchone()["uploaded"]
+                if not uploaded:
+                    raise HTTPException(status_code=422, detail="画像のアップロードを確認できませんでした。")
     connection.execute("delete from public.idea_images where idea_id=%s", (idea_id,))
     for position, path in enumerate(dict.fromkeys(paths)):
         connection.execute(

@@ -20,6 +20,11 @@ try {
     create table storage.objects (id uuid, bucket_id text, name text);
     alter table storage.objects enable row level security;
     create function storage.foldername(text) returns text[] language sql immutable as $$ select string_to_array($1, '/') $$;
+    create function storage.allow_only_operation(text) returns boolean language sql stable as $$
+      select current_setting('storage.operation', true) = $1
+    $$;
+    grant usage on schema storage to anon, authenticated;
+    grant select on storage.objects to anon, authenticated;
   `);
   const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
   const initial = (await read('supabase/migrations/20261211000000_initial_schema.sql'))
@@ -43,6 +48,7 @@ try {
   await db.exec(await read('supabase/migrations/20261218130000_author_decision_removal.sql'));
   await db.exec(await read('supabase/migrations/20261219100000_author_final_summary.sql'));
   await db.exec(await read('supabase/migrations/20261219110000_delete_team_instead_of_owner_leave.sql'));
+  await db.exec(await read('supabase/migrations/20261219120000_idea_image_storage_access.sql'));
   const unprotected = await db.query(`
     select c.relname
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -64,6 +70,7 @@ try {
   await db.exec(await read('supabase/tests/backend_rls.sql'));
   await db.exec(await read('supabase/tests/profile_alias.sql'));
   await db.exec(await read('supabase/tests/backend_api_rls.sql'));
+  await db.exec(await read('supabase/tests/idea_image_storage_rls.sql'));
   console.log('Backend migration and RLS regression checks passed.');
 } catch (error) {
   console.error('Backend RLS regression check failed:', error instanceof Error ? error.message : error);
