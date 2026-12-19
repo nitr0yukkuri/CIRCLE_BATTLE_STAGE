@@ -68,15 +68,12 @@ export function useSentProposalInvitations(enabled: boolean) {
     }];
   }));
 
-  const queries = [
+  const isPending = enabled && [
     myIdeasQuery,
     ...invitationQueries,
     ...proposalQueries,
     ...replyQueries,
-  ];
-  const isPending = enabled && queries.some(query => query.isPending);
-  const error = queries.find(query => query.isError)?.error ?? null;
-  const retry = () => { queries.forEach(query => { if (query.isError) void query.refetch(); }); };
+  ].some(query => query.isPending);
 
-  return { invitations, isPending, error, retry };
+  return { invitations, isPending };
 }

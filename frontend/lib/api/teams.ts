@@ -1,7 +1,7 @@
 "use client";
 
 import type { Page, Team, TeamDecision, TeamDetail, TeamFinalSummary, TeamMessage } from "@/lib/contracts";
-import { apiRequest, request } from "./client";
+import { request } from "./client";
 
 export const teamsApi = {
   teams: () => request<Team[]>("/api/me/teams"),
@@ -16,15 +16,7 @@ export const teamsApi = {
   updateTeamDecision: (decisionId: string, status: TeamDecision["status"]) =>
     request<TeamDecision>(`/api/decisions/${decisionId}`, "PATCH", { status }),
   removeTeamDecision: (decisionId: string) => request<void>(`/api/decisions/${decisionId}`, "DELETE"),
-  teamMessages: (teamId: string, limit = 100, cursor?: string, signal?: AbortSignal) => {
-    const params = new URLSearchParams({ limit: String(limit) });
-    if (cursor) params.set("cursor", cursor);
-    return apiRequest<Page<TeamMessage>>(`/api/teams/${teamId}/messages?${params}`, { signal });
-  },
+  teamMessages: (teamId: string, limit = 100) => request<Page<TeamMessage>>(`/api/teams/${teamId}/messages?limit=${limit}`),
   sendTeamMessage: (teamId: string, body: string, clientMessageId: string) =>
     request<TeamMessage>(`/api/teams/${teamId}/messages`, "POST", { body, client_message_id: clientMessageId }),
-  editTeamMessage: (messageId: string, body: string) =>
-    request<TeamMessage>(`/api/messages/${encodeURIComponent(messageId)}`, "PATCH", { body }),
-  deleteTeamMessage: (messageId: string) =>
-    request<void>(`/api/messages/${encodeURIComponent(messageId)}`, "DELETE"),
 };

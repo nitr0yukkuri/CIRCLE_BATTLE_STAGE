@@ -62,13 +62,6 @@ class InvitationResponse(BaseModel):
     created_at: datetime
 
 
-class TeamMessagePreview(BaseModel):
-    sender_name: str
-    body: str
-    created_at: datetime
-    deleted: bool
-
-
 class TeamSummary(BaseModel):
     id: str
     idea_id: str
@@ -82,7 +75,6 @@ class TeamSummary(BaseModel):
     member_count: int
     max_members: int
     created_at: datetime
-    latest_message: TeamMessagePreview | None = None
 
 
 class TeamMember(BaseModel):
@@ -679,22 +671,11 @@ def my_teams(
                coalesce((select array_agg(image.position order by image.position)
                          from public.idea_images image where image.idea_id=i.id),'{}') as idea_image_positions,
                lp.public_id::text as leader_public_id,t.status,t.created_at,i.max_members,
-               count(m.user_id)::int as member_count,preview.message as latest_message
+               count(m.user_id)::int as member_count
         from public.teams t join public.team_members mine on mine.team_id=t.id and mine.user_id=%s and mine.left_at is null
         join public.ideas i on i.id=t.idea_id join public.profiles lp on lp.user_id=t.leader_id
         left join public.team_members m on m.team_id=t.id and m.left_at is null
-        left join lateral (
-          select jsonb_build_object(
-            'sender_name',coalesce(case when t.status='active' and pp.share_full_name_with_team
-              then nullif(btrim(pp.full_name),'') end,p.anonymous_name),
-            'body',case when msg.deleted_at is null then msg.body else 'メッセージを削除しました' end,
-            'created_at',msg.created_at,'deleted',msg.deleted_at is not null
-          ) as message
-          from public.messages msg join public.profiles p on p.user_id=msg.sender_id
-          left join public.private_profiles pp on pp.user_id=msg.sender_id
-          where msg.team_id=t.id order by msg.created_at desc,msg.id desc limit 1
-        ) preview on true
-        group by t.id,i.id,lp.public_id,preview.message order by t.created_at desc
+        group by t.id,i.id,lp.public_id order by t.created_at desc
         """,
         (user.id,),
     ).fetchall()
