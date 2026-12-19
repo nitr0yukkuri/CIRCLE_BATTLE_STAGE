@@ -12,11 +12,14 @@ export function SummaryScreen({ state }: { state: Pick<ConnectedPageState, "sele
   const refreshing = useIsFetching({ queryKey: ["teams", selectedTeamId, "decisions"] }) > 0;
 
   return <div className="summary-screen">
-    <div className="summary-heading"><span className="summary-spark"><Icon name="spark" size={20}/></span><div><h2>アイデアのまとめ</h2></div></div>
+    <div className="summary-heading">
+      <span className="summary-spark"><Icon name="spark" size={24}/></span>
+      <h2>アイデアのまとめ</h2>
+      <button className="summary-refresh" disabled={refreshing || !selectedTeamId} onClick={() => {
+        void queryClient.invalidateQueries({ queryKey: ["teams", selectedTeamId, "decisions"] });
+      }}><Icon name="refresh" size={14}/>{refreshing ? "更新中…" : "まとめを更新"}</button>
+    </div>
     {selectedTeamId && <DecisionHistory teamId={selectedTeamId} canRemove={teamDetail.data?.can_remove_decisions === true}/>}
-    <button className="summary-refresh" disabled={refreshing || !selectedTeamId} onClick={() => {
-      void queryClient.invalidateQueries({ queryKey: ["teams", selectedTeamId, "decisions"] });
-    }}><Icon name="refresh" size={14}/>{refreshing ? "更新中…" : "まとめを更新"}</button>
     {selectedTeamId && <FinalTeamSummary teamId={selectedTeamId} active={teamDetail.data?.status === "active"}
       canGenerate={teamDetail.data?.can_generate_final_summary === true}/>}
   </div>;

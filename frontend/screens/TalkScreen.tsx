@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment,useState } from "react";
 import { EmptyState,Icon,IncomingMessage,OutgoingMessage,LoadingState } from "@/components/shared";
 import type { ConnectedPageState } from "@/screens/useConnectedPage";
 
@@ -38,11 +38,26 @@ function messageDateLabel(date: Date, todayKey: string, yesterdayKey: string) {
 
 export function TalkScreen({ state }: { state: Pick<ConnectedPageState, "me" | "teamDetail" | "teamMessages" | "messages"> }) {
   const { me, teamDetail, teamMessages, messages } = state;
+  const [guideOpen, setGuideOpen] = useState(false);
   const today = new Date();
   const todayKey = messageDateKey(today);
   const yesterdayKey = messageDateKey(new Date(today.getTime() - 24 * 60 * 60 * 1000));
 
-  return (<>{teamDetail.isPending || teamMessages.isPending ? <LoadingState>トークを読み込んでいます…</LoadingState> : <><aside className="conversation-context"><Icon name="megaphone" size={18} strokeWidth={1.9}/><span>トークの「〜に決定しました」「決定…」などを記録します</span></aside><div className="messages-list">{messages.map((message, index) => {
+  return (<>{teamDetail.isPending || teamMessages.isPending ? <LoadingState>トークを読み込んでいます…</LoadingState> : <><div className={`conversation-context ${guideOpen ? "is-open" : ""}`}>
+    <button className="conversation-context-toggle" type="button" aria-expanded={guideOpen} aria-controls="conversation-context-description" onClick={() => setGuideOpen(open => !open)}>
+      <Icon name="megaphone" size={18} strokeWidth={1.9}/>
+      <span>グループの使い方</span>
+      <span className="conversation-context-chevron"><Icon name="chevronRight" size={16}/></span>
+    </button>
+    <div className={`conversation-context-body ${guideOpen ? "is-open" : ""}`} id="conversation-context-description" aria-hidden={!guideOpen}>
+      <div className="conversation-context-body-inner">
+        <p>このトークでアイデアを詰めていきましょう。</p>
+        <p>「<strong>決定</strong>」という言葉が含まれたチャットを検出し、その内容を決定事項として保存します。</p>
+        <p>決定事項をもとに最終要約を作成できます。開発用AIへ引き継ぐ際にご活用ください。</p>
+        <p>決定事項の確認・取り消しや、最終要約の作成はまとめタブから行えます。</p>
+      </div>
+    </div>
+  </div><div className="messages-list">{messages.map((message, index) => {
     const sentAt = new Date(message.created_at);
     const dateKey = messageDateKey(sentAt);
     const previousMessage = index > 0 ? messages[index - 1] : undefined;

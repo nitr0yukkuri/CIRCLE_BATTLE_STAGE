@@ -39,7 +39,7 @@ export function FinalTeamSummary({ teamId, active, canGenerate }: { teamId: stri
           {generating ? "要約を生成中…" : hasSummary ? "送信して更新" : "送信して作成"}
         </button>
         <button type="button" disabled={generating} onClick={() => setConfirming(false)}>戻る</button>
-      </div> : <button type="button" className="summary-generate"
+      </div> : <button type="button" className="primary-button summary-generate"
         disabled={generating}
         onClick={() => { generate.reset(); setConfirming(true); }}>
         {generating ? "要約を生成中…" : canRetry ? "要約を再試行" : hasSummary ? "最終要約を更新" : "最終要約を作成"}

@@ -53,7 +53,6 @@
 .screen-scroll.scroll-summary { top: var(--topbar-and-tabs-height); bottom: 0; padding-top: 8px; }
 .summary-text { white-space: pre-wrap; }
 .summary-consent-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.summary-refresh { display: flex; align-items: center; gap: 7px; }
 .restored-reply-actions { margin-top: 0; }
 .search-more { display: block; margin: 14px auto 0; }
 .reply-invite-action { color: #777c84 !important; font-weight: 400; }
