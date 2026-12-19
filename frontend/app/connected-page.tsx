@@ -73,7 +73,7 @@ export default function ConnectedPage() {
 
       {page === "detail" && <DetailScreen state={state}/>}
 
-      {page === "talk" && <TalkScreen state={state}/>}
+      {page === "talk" && <TalkScreen key={selectedTeamId} state={state}/>}
 
       {page === "teamIdea" && <TeamIdeaScreen state={state}/>}
 
