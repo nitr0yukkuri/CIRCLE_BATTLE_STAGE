@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { errorMessage, Icon } from "@/components/shared";
 import { teamsApi } from "@/lib/api/teams";
 
-export function DecisionHistory({ teamId, canRemove }: {
-  teamId: string; canRemove: boolean;
+export function DecisionHistory({ teamId, canRemove, onOpenMessage }: {
+  teamId: string; canRemove: boolean; onOpenMessage: (messageId: string) => void;
 }) {
   const queryClient = useQueryClient();
   const queryKey = ["teams", teamId, "decisions"];
@@ -26,7 +26,9 @@ export function DecisionHistory({ teamId, canRemove }: {
     {decisions.error && <p role="alert" className="auth-error">{errorMessage(decisions.error)}</p>}
     {decisions.isSuccess && !decided.length && <p className="muted-copy">決定事項はまだありません。</p>}
     {decided.map(item => <article className={`summary-card decision-item ${canRemove ? "decision-item-removable" : ""}`} key={item.id}>
-      <h4>{item.title}</h4>
+      <h4>{item.source_message_id ? <button type="button" className="decision-open-message"
+        aria-label={`「${item.title}」の発言をトークで表示`}
+        onClick={() => { if (item.source_message_id) onOpenMessage(item.source_message_id); }}>{item.title}</button> : item.title}</h4>
       {canRemove && <button className="decision-delete-button delete-post-action" type="button" disabled={remove.isPending}
         aria-label={remove.isPending && remove.variables === item.id ? "決定を取り消し中" : "決定を取り消す"}
         title="決定を取り消す"
@@ -36,7 +38,6 @@ export function DecisionHistory({ teamId, canRemove }: {
           }
         }}><Icon name="trash" size={17}/></button>}
       <small>{item.author_name} · {new Date(item.created_at).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" })}</small>
-      <details><summary>{item.source_message_id ? "記録した発言を見る" : "内容を見る"}</summary><p>{item.body}</p></details>
     </article>)}
     {remove.error && <p role="alert" className="auth-error">{errorMessage(remove.error)}</p>}
   </section>;
