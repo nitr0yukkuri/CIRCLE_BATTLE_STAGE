@@ -2,7 +2,7 @@
 
 import type { Idea,Proposal,ProposalReply } from "@/lib/contracts";
 
-import { applicationComment,Avatar,displaySkill,EmptyState,Icon,IdeaImageGallery,ideaAvatarColor,LoadingState,relativeTime,replayActionAnimation,TagList } from "./core";
+import { applicationComment,Avatar,displaySkill,EmptyState,Icon,IdeaImageGallery,ideaAvatarColor,LoadErrorState,LoadingState,relativeTime,replayActionAnimation,TagList } from "./core";
 
 export function IdeaDetailView({ idea, replyCount, isOwner, ownSkill, applicationStatus, applicationPending, onLike, onSave, onJoin, onDirectReply, onOpenAuthor, onEdit, onDelete, onCloseRecruitment, closeRecruitmentPending }: {
   idea: Idea; replyCount: number; isOwner: boolean; ownSkill?: string;
@@ -130,8 +130,9 @@ export type ProposalInvitationViewState = {
   sentMessage?: string;
 };
 
-export function ProposalThread({ proposal, replies, replyError, colors, ownName, ownSkill, onReply, onDelete, deletePending, invitations, onOpenInvitation, onChangeInvitationMessage, onSendInvitation, onCancelInvitation }: {
+export function ProposalThread({ proposal, replies, replyError, onRetryReplies, colors, ownName, ownSkill, onReply, onDelete, deletePending, invitations, onOpenInvitation, onChangeInvitationMessage, onSendInvitation, onCancelInvitation }: {
   proposal: Proposal; replies: ProposalReply[]; replyError: Error | null; colors: Map<string, string>;
+  onRetryReplies: () => void;
   ownName?: string; ownSkill?: string; onReply: (mentionName?: string) => void;
   onDelete?: () => void;
   deletePending?: boolean;
@@ -180,7 +181,7 @@ export function ProposalThread({ proposal, replies, replyError, colors, ownName,
         {renderInvitationDetails(proposal.id)}
       </div>
     </article>
-    {replyError && <p className="muted-copy">この返信のスレッドを読み込めませんでした。</p>}
+    {replyError && <LoadErrorState title="この返信のスレッドを読み込めませんでした" error={replyError} onRetry={onRetryReplies}/>}
     {replies.length > 0 && <div className="reply-children">{replies.map(reply => <div className="reply-thread-node" key={reply.id}>
       <article className="reply-card reply-card-nested">
         <Avatar color={colors.get(reply.author_name)} size="small"/>

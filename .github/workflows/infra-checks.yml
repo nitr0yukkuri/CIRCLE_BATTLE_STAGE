@@ -41,6 +41,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run test:ui-states
       - name: Build the Cloudflare frontend with non-production values
         env:
           NEXT_PUBLIC_API_URL: https://api.example.com

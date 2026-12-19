@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { EmptyState,Icon,IncomingMessage,OutgoingMessage,LoadingState } from "@/components/shared";
+import { EmptyState, Icon, IncomingMessage, LoadErrorState, LoadingState, OutgoingMessage } from "@/components/shared";
 import { errorMessage } from "@/components/core";
 import { teamsApi } from "@/lib/api/teams";
 import type { ConnectedPageState } from "@/screens/useConnectedPage";
@@ -120,8 +120,16 @@ export function TalkScreen({ state }: { state: Pick<ConnectedPageState, "me" | "
   const activeEdit = editing && teamDetail.data?.status === "active" && messages.some(message =>
     message.id === editing.id && !message.deleted && message.sender_public_id === me.data?.public_id
   ) ? editing : null;
+  const retry = () => { void teamDetail.refetch(); void teamMessages.refetch(); };
+  const retrying = teamDetail.isFetching || teamMessages.isFetching;
 
-  return (<>{teamDetail.isPending || teamMessages.isPending ? <LoadingState>トークを読み込んでいます…</LoadingState> : <><div className={`conversation-context ${guideOpen ? "is-open" : ""}`}>
+  if (teamDetail.isLoadingError || teamMessages.isLoadingError) {
+    return <LoadErrorState title="トークを読み込めませんでした" error={teamDetail.error ?? teamMessages.error} onRetry={retry} retrying={retrying}/>;
+  }
+
+  return (<>{teamDetail.isPending || teamMessages.isPending ? <LoadingState>トークを読み込んでいます…</LoadingState> : <>
+  {(teamDetail.isRefetchError || teamMessages.isRefetchError) && <LoadErrorState title="トークの最新情報を取得できませんでした" error={teamDetail.error ?? teamMessages.error} onRetry={retry} retrying={retrying}/>}
+  <div className={`conversation-context ${guideOpen ? "is-open" : ""}`}>
     <button className="conversation-context-toggle" type="button" aria-expanded={guideOpen} aria-controls="conversation-context-description" onClick={() => setGuideOpen(open => !open)}>
       <Icon name="megaphone" size={18} strokeWidth={1.9}/>
       <span>グループの使い方</span>

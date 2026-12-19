@@ -45,6 +45,7 @@
 .status-badge.status-closed { border-color: #e2e4e7; background: #f1f2f4; color: #777b83; }
 .idea-image-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 7px; margin: 9px 0; overflow: hidden; border-radius: 13px; }
 .idea-image-gallery img { width: 100%; max-height: 260px; aspect-ratio: 1.25 / 1; object-fit: cover; border-radius: 11px; background: #f2f3f5; }
+.idea-gallery-status { min-height: 80px; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 10px; border-radius: 11px; background: #f2f3f5; color: #565b63; font-size: 12px; text-align: center; }
 .editable-image-item { position: relative; min-width: 0; }
 .editable-image-gallery .editable-image-item img { display: block; }
 .editable-image-item > button { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid white; border-radius: 50%; background: #171719; color: white; box-shadow: 0 1px 4px #0003; }

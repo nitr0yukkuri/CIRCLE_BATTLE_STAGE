@@ -140,17 +140,29 @@ export function RandomAnonymousAvatar({ size = "medium" }: { size?: "small" | "m
 }
 
 export function IdeaImageGallery({ idea }: { idea: Idea }) {
-  const imageUrls = useQuery({
-    queryKey: ["ideas", idea.id, "signed-images", idea.image_positions],
-    queryFn: async () => {
-      const urls = await Promise.all(idea.image_positions.map((position) => sparkApi.ideaImageUrl(idea.id, position).catch(() => null)));
-      return urls.filter((image): image is NonNullable<typeof image> => Boolean(image));
-    },
-    enabled: idea.image_positions.length > 0,
+  if (!idea.image_positions.length) return null;
+  return <div className="idea-image-gallery">{[...idea.image_positions].sort((a, b) => a - b).map(position =>
+    <IdeaGalleryImage key={position} ideaId={idea.id} title={idea.title} position={position}/>)}</div>;
+}
+
+function IdeaGalleryImage({ ideaId, title, position }: { ideaId: string; title: string; position: number }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const image = useQuery({
+    queryKey: ["ideas", ideaId, "signed-image", position],
+    queryFn: () => sparkApi.ideaImageUrl(ideaId, position),
     staleTime: 50 * 60 * 1000,
   });
-  if (!imageUrls.data?.length) return null;
-  return <div className="idea-image-gallery">{imageUrls.data.map((image, index) => <img key={`${idea.id}-${index}`} src={image.signed_url} alt={`${idea.title} の画像 ${index + 1}`} loading="lazy"/>)}</div>;
+  const url = image.data?.signed_url;
+  if ((!url && image.isError) || (url && failedUrl === url)) {
+    return <div className="idea-gallery-status" role="alert">画像を読み込めませんでした。
+      <button type="button" className="text-link" disabled={image.isFetching} onClick={() => {
+        setFailedUrl(null);
+        void image.refetch();
+      }}>再試行</button>
+    </div>;
+  }
+  if (!url) return <div className="idea-gallery-status" role="status">画像を読み込んでいます…</div>;
+  return <img src={url} alt={`${title} の画像 ${position + 1}`} loading="lazy" onError={() => setFailedUrl(url)}/>;
 }
 
 export function relativeTime(value: string): string {
@@ -200,6 +212,18 @@ export function FeedCard({ idea, onOpen, onDirectReply, onLike, onSave, onEdit, 
 
 export function EmptyState({ title, detail }: { title: string; detail: string }) {
   return <div className="empty-state"><span><Icon name="search" size={32}/></span><b>{title}</b><p>{detail}</p></div>;
+}
+
+export function LoadErrorState({ title, error, onRetry, retrying = false }: { title: string; error?: unknown; onRetry: () => void; retrying?: boolean }) {
+  const guidance = error instanceof ApiError && error.status === 401
+    ? "ログインし直してから再度お試しください。"
+    : error instanceof ApiError && error.status === 403
+      ? "この情報を閲覧する権限を確認してください。"
+      : "通信状況を確認して、もう一度お試しください。";
+  return <div className="load-error-state" role="alert">
+    <b>{title}</b><p>{guidance}</p>
+    <button type="button" className="text-link" disabled={retrying} onClick={onRetry}>{retrying ? "再試行中…" : "再試行"}</button>
+  </div>;
 }
 
 
