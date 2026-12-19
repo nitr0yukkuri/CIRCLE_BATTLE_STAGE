@@ -52,7 +52,7 @@ export function TalkScreen({ state }: { state: Pick<ConnectedPageState, "me" | "
     <div className={`conversation-context-body ${guideOpen ? "is-open" : ""}`} id="conversation-context-description" aria-hidden={!guideOpen}>
       <div className="conversation-context-body-inner">
         <p>このトークでアイデアを詰めていきましょう。</p>
-        <p>「<strong>決定</strong>」という言葉が含まれたチャットを検出し、その内容を決定事項として保存します。</p>
+        <p>「<strong>決定</strong>」や「<strong>確定</strong>」を使った明確な決定の発言を自動で検出し、決定事項として保存します。質問や検討中などは対象外です。</p>
         <p>決定事項をもとに最終要約を作成できます。開発用AIへ引き継ぐ際にご活用ください。</p>
         <p>決定事項の確認・取り消しや、最終要約の作成はまとめタブから行えます。</p>
       </div>
