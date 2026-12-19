@@ -100,7 +100,7 @@ export default function ConnectedPage() {
         </button>
       </form>
     ) : <div className="reply-composer detail-composer guest-composer"><button className="text-link" onClick={() => navigate("login")}>ログインして返信する</button></div>)}
-    {page === "talk" && <form className="message-composer" onSubmit={submitMessage}><input value={chatInput} onChange={event => setChatInput(event.target.value)} placeholder="メッセージを入力" aria-label="メッセージを入力"/><button type="submit" className="round-send" disabled={messageMutation.isPending} aria-label="メッセージを送る"><Icon name="send" size={16}/></button></form>}
+    {page === "talk" && <form className="message-composer" onSubmit={submitMessage}><input value={chatInput} onChange={event => setChatInput(event.target.value)} placeholder="メッセージを入力" aria-label="メッセージを入力"/><button type="submit" className="round-send" disabled={messageMutation.isPending || teamDetail.isLoadingError || state.teamMessages.isLoadingError} aria-label="メッセージを送る"><Icon name="send" size={16}/></button></form>}
     {!bottomHidden && nav}
     {editingIdea && <section className="idea-edit-page">
       <Header title="投稿を編集" onBack={closeEditingIdea}/>

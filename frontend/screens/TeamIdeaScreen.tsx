@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState,errorMessage,LoadingState,TagList } from "@/components/shared";
+import { EmptyState,errorMessage,IdeaImageGallery,LoadingState,TagList } from "@/components/shared";
 import { ideaDetailQuery } from "@/lib/queries/ideas";
 import { TeamLeave } from "@/components/TeamLeave";
 import type { ConnectedPageState } from "@/screens/useConnectedPage";
@@ -27,6 +27,10 @@ export function TeamIdeaScreen({ state }: { state: Pick<ConnectedPageState, "tea
       <h2>説明</h2>
       <p>{idea.description || "説明はありません。"}</p>
     </section>
+    {idea.background && <section className="team-idea-background">
+      <b>背景・解決したいこと</b><p>{idea.background}</p>
+    </section>}
+    <IdeaImageGallery idea={idea}/>
     <section className="team-idea-tags">
       <h2>タグ</h2>
       {idea.tags.length ? <TagList tags={idea.tags}/> : <p>タグはありません。</p>}
