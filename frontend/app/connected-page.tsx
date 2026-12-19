@@ -1,6 +1,6 @@
 "use client";
 
-import { Avatar,Header,Icon,RandomAnonymousAvatar,Tabs } from "@/components/shared";
+import { Avatar,Header,Icon,RandomAnonymousAvatar,Tabs,teamAvatarColor } from "@/components/shared";
 import { AccountScreen } from "@/screens/AccountScreen";
 import { ApplicationsScreen } from "@/screens/ApplicationsScreen";
 import { DetailScreen } from "@/screens/DetailScreen";
@@ -25,11 +25,12 @@ export default function ConnectedPage() {
   const state = useConnectedPage();
   const { shellRef, keyboardOffset } = useMobileInput();
   const { page, pageTransition, selectedTeamId, isAuthenticated, identityDisplayName, reply, setReply, replyMention, chatInput, setChatInput, showTeamMembers, setShowTeamMembers, showDraftList, setShowDraftList, toast, teamMembersToggleRef, teamMembersPopoverRef, navigate, goBack, focusReplyInput, me, teamDetail, createIdeaMutation, proposalMutation, messageMutation, submitReply, handleReplyKeyDown, submitMessage, activeIdea, replyTarget, replyColors, ownName, teamName, nav, isTeamScreen, bottomHidden, pageTitle, pullDistance, isRefreshing, editingIdea, closeEditingIdea, updateIdeaMutation } = state;
+  const teamMarkStyle = selectedTeamId ? { backgroundColor: teamAvatarColor(selectedTeamId) } : undefined;
   if (page === "login") return <LoginScreen state={state}/>;
   return <main className="viewport"><section ref={shellRef} style={{ "--keyboard-offset": `${keyboardOffset}px` } as CSSProperties} className={`app-shell ${pageTransition ? `page-transition-${pageTransition}` : ""} ${keyboardOffset > 0 ? "keyboard-open" : ""}`}>
     {isTeamScreen ? <header className="topbar team-topbar talk-topbar">
       <button className="icon-button back-button" aria-label="戻る" onClick={() => goBack("groups")}><Icon name="back"/></button>
-      <span className="team-mark">{teamName.slice(0, 1)}</span>
+      <span className="team-mark" style={teamMarkStyle}>{teamName.slice(0, 1)}</span>
       <div className="team-heading"><b>{teamName}</b>
         <button ref={teamMembersToggleRef} className="team-members-toggle" aria-expanded={showTeamMembers} onClick={() => setShowTeamMembers(value => !value)}>チームメンバー {teamDetail.data?.members.length ?? "…"}人</button>
       </div>

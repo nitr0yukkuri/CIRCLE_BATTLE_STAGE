@@ -4,7 +4,7 @@ import { sparkApi } from "@/lib/api";
 import type { Team } from "@/lib/contracts";
 import { useQuery } from "@tanstack/react-query";
 
-import { relativeTime } from "./core";
+import { relativeTime, teamAvatarColor } from "./core";
 
 export function GroupRow({ team, onOpen, hasUnread = false }: { team: Team; onOpen: () => void; hasUnread?: boolean }) {
   const latestMessage = useQuery({
@@ -13,7 +13,7 @@ export function GroupRow({ team, onOpen, hasUnread = false }: { team: Team; onOp
     staleTime: 30_000,
   }).data?.items[0];
   return <button className="group-row" onClick={onOpen}>
-    <span className="team-mark">{team.idea_title.slice(0, 1)}</span>
+    <span className="team-mark" style={{ backgroundColor: teamAvatarColor(team.id) }}>{team.idea_title.slice(0, 1)}</span>
     <span className="group-row-copy"><b>{team.idea_title}</b>
       {latestMessage && !latestMessage.deleted && <small>{latestMessage.sender_name}：{latestMessage.body}</small>}
     </span>
