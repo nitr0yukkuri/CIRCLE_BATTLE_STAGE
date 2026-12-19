@@ -90,5 +90,3 @@ button.detail-author-identity { padding: 0; border: 0; background: transparent; 
 .card-join { width: 100%; min-height: 35px; font-size: 14px; }
 .quiet-link { display: flex; gap: 8px; align-items: center; margin: 15px auto 0; border: 0; background: transparent; color: #686d75; font-size: 14px; }
 .quiet-link span { font-size: 19px; }
-.load-error-state { padding: 14px; margin: 10px 0; border: 1px solid #e7c6c6; border-radius: 13px; background: #fff7f7; color: #773b3b; }
-.load-error-state p { margin: 5px 0; font-size: 13px; line-height: 1.5; }

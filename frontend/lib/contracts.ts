@@ -68,7 +68,6 @@ export type Team = {
   member_count: number;
   max_members: number;
   created_at: string;
-  latest_message?: Pick<TeamMessage, "sender_name" | "body" | "created_at" | "deleted"> | null;
 };
 export type TeamMember = {
   public_id: string;

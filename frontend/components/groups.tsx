@@ -1,11 +1,17 @@
 "use client";
 
+import { sparkApi } from "@/lib/api";
 import type { Team } from "@/lib/contracts";
+import { useQuery } from "@tanstack/react-query";
 
 import { relativeTime, teamAvatarColor } from "./core";
 
 export function GroupRow({ team, onOpen, hasUnread = false }: { team: Team; onOpen: () => void; hasUnread?: boolean }) {
-  const latestMessage = team.latest_message;
+  const latestMessage = useQuery({
+    queryKey: ["teams", team.id, "messages", "preview"],
+    queryFn: () => sparkApi.teamMessages(team.id, 1),
+    staleTime: 30_000,
+  }).data?.items[0];
   return <button className="group-row" onClick={onOpen}>
     <span className="team-mark" style={{ backgroundColor: teamAvatarColor(team.id) }}>{team.idea_title.slice(0, 1)}</span>
     <span className="group-row-copy"><b>{team.idea_title}</b>
