@@ -1,6 +1,6 @@
 "use client";
 
-import { displaySkill,EmptyState,errorMessage,InviteCard,NotificationRow } from "@/components/shared";
+import { displaySkill,EmptyState,InviteCard,LoadErrorState,NotificationRow } from "@/components/shared";
 import { useQueries } from "@tanstack/react-query";
 import { applicationsApi } from "@/lib/api/applications";
 import type { ConnectedPageState } from "@/screens/useConnectedPage";
@@ -20,8 +20,11 @@ export function NotificationsScreen({ state }: { state: Pick<ConnectedPageState,
       .filter(application => application.status === "pending")
       .map(application => ({ idea, application })),
   ).sort((a, b) => Date.parse(b.application.created_at) - Date.parse(a.application.created_at));
-  const applicationQueryError = myIdeas.error ?? applicationQueries.find(query => query.isError)?.error;
-  const applicationQueriesSettled = myIdeas.isSuccess && applicationQueries.every(query => query.isSuccess || query.isError);
+  const applicationQueriesSettled = myIdeas.isSuccess && applicationQueries.every(query => query.isSuccess);
+  const retryApplications = () => {
+    if (myIdeas.isError) void myIdeas.refetch();
+    applicationQueries.forEach(query => { if (query.isError) void query.refetch(); });
+  };
 
   return (<div className="notification-list">
         {!isAuthenticated && <EmptyState title="通知を見るにはログインしてください" detail="参加申請やチーム招待がここに届きます。"/>}
@@ -50,12 +53,12 @@ export function NotificationsScreen({ state }: { state: Pick<ConnectedPageState,
           };
           return <NotificationRow key={item.id} item={item} onOpen={open}/>;
         })}
-        {isAuthenticated && myIdeas.isLoadingError &&
-          <EmptyState title="参加希望を読み込めませんでした" detail={errorMessage(myIdeas.error)}/>}
-        {isAuthenticated && !myIdeas.isLoadingError && applicationQueries.some(query => query.isLoadingError) &&
-          <EmptyState title="参加希望を読み込めませんでした" detail={errorMessage(applicationQueryError)}/>}
-        {isAuthenticated && notifications.isLoadingError &&
-          <EmptyState title="通知を読み込めませんでした" detail={errorMessage(notifications.error)}/>}
+        {isAuthenticated && (myIdeas.isError || applicationQueries.some(query => query.isError)) &&
+          <LoadErrorState title="参加希望を読み込めませんでした" onRetry={retryApplications}/>}
+        {isAuthenticated && invitations.isError &&
+          <LoadErrorState title="招待を読み込めませんでした" error={invitations.error} onRetry={() => void invitations.refetch()} retrying={invitations.isFetching}/>}
+        {isAuthenticated && notifications.isError &&
+          <LoadErrorState title="通知を読み込めませんでした" error={notifications.error} onRetry={() => void notifications.refetch()} retrying={notifications.isFetching}/>}
         {isAuthenticated && invitations.isSuccess && notifications.isSuccess && applicationQueriesSettled && !invitationItems.length && !incomingApplications.length && !notificationItems.length &&
           <EmptyState title="通知はありません" detail="新しい参加申請やチームの動きがここに表示されます。"/>}
       </div>);

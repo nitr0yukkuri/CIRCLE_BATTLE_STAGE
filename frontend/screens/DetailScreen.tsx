@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState,errorMessage,IdeaDetailView,ProposalThread,LoadingState } from "@/components/shared";
+import { EmptyState,errorMessage,IdeaDetailView,ProposalThread,LoadErrorState,LoadingState } from "@/components/shared";
 import type { ProposalInvitationViewState } from "@/components/detail";
 import { proposalsApi } from "@/lib/api/proposals";
 import type { ConnectedPageState } from "@/screens/useConnectedPage";
@@ -50,16 +50,19 @@ export function DetailScreen({ state }: { state: Pick<ConnectedPageState, "isAut
             onLike={() => handleLike(activeIdea)} onSave={() => handleSave(activeIdea)} onEdit={() => handleEditIdea(activeIdea)} onDelete={() => handleDeleteIdea(activeIdea)}
             onCloseRecruitment={() => handleCloseRecruitment(activeIdea)} closeRecruitmentPending={closeRecruitmentMutation.isPending && closeRecruitmentMutation.variables === activeIdea.id}
             onJoin={() => handleJoin(activeIdea.id)} onDirectReply={() => startReply()}/>
+          {isIdeaOwner && proposalInvitationsQuery.isError && <LoadErrorState title="招待の状態を読み込めませんでした" error={proposalInvitationsQuery.error}
+            onRetry={() => void proposalInvitationsQuery.refetch()} retrying={proposalInvitationsQuery.isFetching}/>}
           {proposals.isPending ? <LoadingState>返信を読み込んでいます…</LoadingState>
             : proposals.error ? <EmptyState title="返信を表示できません" detail={errorMessage(proposals.error)}/>
             : <div className="reply-list">{proposalItems.map((proposal, index) => <ProposalThread key={proposal.id}
                 proposal={proposal} replies={threadQueries[index].data ?? []} replyError={threadQueries[index].error}
+                onRetryReplies={() => void threadQueries[index].refetch()}
                 colors={replyColors} ownName={ownName} ownSkill={ownSkill}
                 onReply={mentionName => startReply(proposal.id, mentionName)}
                 onDelete={isAuthenticated && ownName === proposal.author_name ? () => deleteReply(activeIdea.id, proposal.id) : undefined}
                 deletePending={deleteProposalMutation.isPending}
                 invitations={invitationsForView}
-                onOpenInvitation={isIdeaOwner ? targetId => updateInvitationView(targetId, { open: true }) : undefined}
+                onOpenInvitation={isIdeaOwner && proposalInvitationsQuery.isSuccess ? targetId => updateInvitationView(targetId, { open: true }) : undefined}
                 onChangeInvitationMessage={(targetId, message) => updateInvitationView(targetId, { draft: message })}
                 onSendInvitation={targetId => sendProposalInvitationMutation.mutate({
                   ideaId: activeIdea.id,

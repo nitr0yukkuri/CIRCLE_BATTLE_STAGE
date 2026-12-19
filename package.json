@@ -7,6 +7,7 @@
     "dev": "npm --workspace frontend run dev",
     "build": "npm --workspace frontend run build",
     "typecheck": "npm --workspace frontend run typecheck",
+    "test:ui-states": "node --test frontend/tests/feature-states.test.cjs",
     "test:idea-rls": "node scripts/test-idea-rls.mjs",
     "env:local": "node scripts/local-env.mjs",
     "supabase:start": "node scripts/supabase.mjs start",
