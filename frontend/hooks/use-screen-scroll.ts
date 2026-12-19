@@ -27,6 +27,14 @@ export function useScreenScroll(viewKey: string) {
     else scroll.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
+  const scrollToPosition = useCallback((top: number) => {
+    stopRestoring.current?.();
+    const scroll = screenScrollRef.current;
+    if (!scroll) return;
+    scroll.scrollTop = top;
+    rememberScrollPosition();
+  }, [rememberScrollPosition]);
+
   useLayoutEffect(() => {
     activeView.current = viewKey;
     const scroll = screenScrollRef.current;
@@ -79,5 +87,5 @@ export function useScreenScroll(viewKey: string) {
     return stop;
   }, [viewKey]);
 
-  return { screenScrollRef, rememberScrollPosition, scrollToTop };
+  return { screenScrollRef, rememberScrollPosition, scrollToTop, scrollToPosition };
 }
