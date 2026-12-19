@@ -25,11 +25,21 @@ API のヘルスチェックは [http://localhost:8000/health](http://localhost:
 
 ローカルでMicrosoftログインを使う場合は、`.env` に `SUPABASE_AUTH_EXTERNAL_AZURE_CLIENT_ID` と `SUPABASE_AUTH_EXTERNAL_AZURE_SECRET` を設定します。テナントURLは必要な場合だけ設定します。EntraとSupabaseの設定、callbackの違い、実際の利用者範囲は [Microsoft認証の説明](microsoft-auth.md) を参照してください。
 
-ログイン済みの画面やAPIをローカルで試す場合は、ログイン画面の「ローカルテストログイン」を使えます。メール確認を無効にしたローカル環境だけに表示され、実在のMicrosoftアカウントや学校の認証設定は使いません。
+ログイン済みの画面やAPIをローカルで試す場合は、ログイン画面の「ローカルテストログイン」を使えます。ローカルSupabaseに `@ecc.ac.jp` のテストユーザーを作成します。メール確認を無効にしたローカル環境だけに表示され、実在のMicrosoftアカウントや学校の認証設定は使いません。
 
 ローカルAPIではSupabaseへのDocker内部接続先とJWTのissuerを分けます。`.env` の `SUPABASE_URL` は `http://host.docker.internal:54321`、`SUPABASE_AUTH_ISSUER` は `http://localhost:54321/auth/v1` にします。
 
 ## API・データベース
+
+## バックエンドの主な機能
+
+- アイデアの下書き・公開・編集履歴・削除、タグ、任意の画像アップロード
+- いいね、保存、改善提案、提案への返信・いいね・採用
+- 参加申請、招待と取り消し、チーム編成・管理、追加募集
+- チームチャット、決定事項、スキル、必要な役割、技術選定
+- 通知設定、Web Push、キーワード検索、行動履歴を使った推薦
+- 最終要約、メンバーの退出、承認付き仕様書と3種類のPDF出力
+- ブロック、通報、問い合わせ、規約同意
 
 FastAPI は各リクエストのJWT claimをトランザクション内に設定し、`spark_api_anon` または `spark_api_authenticated` ロールへ切り替えてSQLを実行します。これらのAPI専用ロールはRLSを迂回しません。`DATABASE_URL` はこれらのロールと、通知・AI利用量のサーバー専用処理に使う `service_role` へ `SET ROLE` できる接続である必要があります。ローカルSupabaseでは通常 `postgres` 接続を使います。
 
