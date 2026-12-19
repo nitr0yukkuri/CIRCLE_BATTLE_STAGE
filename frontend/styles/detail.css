@@ -40,8 +40,8 @@
 .conversation-context-chevron svg { color: #686c74; }
 .conversation-context.is-open .conversation-context-chevron { transform: rotate(90deg); }
 .conversation-context-toggle:focus-visible { outline: 2px solid #8f98aa; outline-offset: -3px; border-radius: 9px; }
-.conversation-context-body { position: absolute; z-index: 1; top: calc(100% - 1px); left: -1px; right: -1px; display: grid; grid-template-rows: 0fr; opacity: 0; border: 0 solid #eceef0; border-radius: 0 0 10px 10px; background: white; color: #3f4248; font-size: 14px; font-weight: 400; pointer-events: none; transition: grid-template-rows .24s ease, opacity .18s ease, border-width .24s ease; }
-.conversation-context-body.is-open { grid-template-rows: 1fr; opacity: 1; border-width: 1px; box-shadow: 0 5px 14px #18203312; pointer-events: auto; }
+.conversation-context-body { position: absolute; z-index: 1; top: calc(100% - 1px); left: -1px; right: -1px; display: grid; grid-template-rows: 0fr; border: 0 solid #eceef0; border-radius: 0 0 10px 10px; background: white; color: #3f4248; font-size: 14px; font-weight: 400; pointer-events: none; transition: grid-template-rows .24s ease, border-width .24s ease; }
+.conversation-context-body.is-open { grid-template-rows: 1fr; border-width: 1px; box-shadow: 0 5px 14px #18203312; pointer-events: auto; }
 .conversation-context-body-inner { min-height: 0; overflow: hidden; padding: 0 12px; transition: padding .24s ease; }
 .conversation-context-body.is-open .conversation-context-body-inner { padding: 12px 12px 14px; }
 .conversation-context-body p { margin: 0; line-height: 1.7; }

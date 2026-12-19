@@ -40,7 +40,7 @@ export function DraftListModal({ state }: { state: Pick<ConnectedPageState, "isA
         : draftsQuery.data?.length ? <div className="draft-list-items">{draftsQuery.data.map(draft => <div className="draft-list-row" key={draft.id}>
           <button type="button" className="draft-list-item" onClick={() => closeDraftList(() => restoreDraft(draft))}><b>{draft.title}</b><span>{draft.description}</span></button>
           <button type="button" className="draft-delete-button" aria-label={`下書き「${draft.title}」を削除`} disabled={deleteIdeaMutation.isPending}
-            onClick={() => { if (window.confirm(`「${draft.title}」の下書きを削除しますか？\nこの操作は取り消せません。`)) deleteIdeaMutation.mutate({ ideaId: draft.id, returnHome: false }); }}>
+            onClick={() => { if (window.confirm(`「${draft.title}」の下書きを削除しますか？\nこの操作は取り消せません。`)) deleteIdeaMutation.mutate({ ideaId: draft.id, returnHome: false, isDraft: true }); }}>
             <Icon name="trash" size={15}/>削除
           </button>
         </div>)}</div>
