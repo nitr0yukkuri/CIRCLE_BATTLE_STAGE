@@ -15,7 +15,6 @@ type EditValues = {
   newImages: File[];
   imagePathsToKeep?: string[];
   imagePathsToRemove: string[];
-  original: { title: string; description: string; tags: string[]; imagePaths: string[] };
 };
 
 export function PostScreen({ state, editingIdea, isSaving = false, onEditSave }: {
@@ -58,12 +57,10 @@ export function PostScreen({ state, editingIdea, isSaving = false, onEditSave }:
   const savedImageCount = currentDraft?.image_positions.length ?? 0;
   const submit = editingIdea ? (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const allExistingPaths = existingEditImages.map(image => image.storage_path);
     onEditSave?.({
       title: editTitle.trim(), description: editDescription.trim(), tags: editTags, newImages: editImages,
       imagePathsToKeep: imageChanged ? remainingEditImages.map(image => image.storage_path) : undefined,
       imagePathsToRemove: existingEditImages.filter(image => removedImagePaths.includes(image.storage_path)).map(image => image.storage_path),
-      original: { title: editingIdea.title, description: editingIdea.description, tags: editingIdea.tags, imagePaths: allExistingPaths },
     });
   } : submitIdea;
   return (<form className="post-form" onSubmit={submit}>
@@ -71,15 +68,17 @@ export function PostScreen({ state, editingIdea, isSaving = false, onEditSave }:
         <input id="idea-title" className="text-input" value={formTitle} onChange={event => setFormTitle(event.target.value)} placeholder="アイデア名" maxLength={80} required/>
         <div className="label-row"><label className="field-label" htmlFor="idea-description">説明 <b>*</b></label><span>{formDescription.length}/500</span></div>
         <textarea id="idea-description" className="text-input text-area" value={formDescription} onChange={event => setFormDescription(event.target.value)} placeholder="アイデア概要、募集する役割等" maxLength={500} required/>
-        <button className="upload-panel" type="button" disabled={editingIdea ? isSaving || !imageManagementReady : createIdeaMutation.isPending} onClick={() => (editingIdea ? editFileRef : fileRef).current?.click()}>
+        <button className="upload-panel" type="button" disabled={editingIdea ? isSaving : createIdeaMutation.isPending} onClick={() => (editingIdea ? editFileRef : fileRef).current?.click()}>
           <span className="photo-icon"><Icon name="photo" size={24}/></span>
           <span><b>{editingIdea ? (editImages.length ? `${editImages.length}枚の画像を選択中` : "画像を追加") : selectedImages.length ? `${selectedImages.length}枚の画像を選択中` : savedImageCount ? `${savedImageCount}枚の保存済み画像` : "画像を追加"}</b><small>複数可・任意</small></span>
           <span className="upload-action-icon"><Icon name="upload" size={20}/></span>
         </button>
         {editingIdea && editingIdea.image_positions.length > 0 && editImagesQuery.isPending && <p className="edit-images-message">登録済み画像を読み込んでいます…</p>}
-        {editingIdea && editImagesQuery.isError && <p className="auth-error" role="alert">登録済み画像を読み込めませんでした。時間をおいて再度開いてください。</p>}
+        {editingIdea && editImagesQuery.isError && <p className="auth-error" role="alert">登録済み画像を読み込めませんでした。 <button type="button" onClick={() => void editImagesQuery.refetch()}>再試行</button></p>}
         {editingIdea && remainingEditImages.length > 0 && <div className="idea-image-gallery editable-image-gallery">{remainingEditImages.map(image => <div className="editable-image-item" key={image.storage_path}>
-          <img src={image.signed_url} alt={`${editingIdea.title} の画像 ${image.position + 1}`} loading="lazy"/>
+          {image.signed_url
+            ? <img src={image.signed_url} alt={`${editingIdea.title} の画像 ${image.position + 1}`} loading="lazy"/>
+            : <span>画像を表示できません。削除できます。</span>}
           <button type="button" disabled={isSaving} aria-label={`${image.position + 1}枚目の画像を削除`} onClick={() => setRemovedImagePaths(paths => [...paths, image.storage_path])}><Icon name="close" size={15}/></button>
         </div>)}</div>}
         {!editingIdea && currentDraft && savedImageCount > 0 && <IdeaImageGallery idea={currentDraft}/>}

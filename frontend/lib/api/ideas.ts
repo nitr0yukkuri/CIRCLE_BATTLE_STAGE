@@ -4,18 +4,9 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Idea, Page, Reaction } from "@/lib/contracts";
 import { ApiError, request } from "./client";
 
-type ImageUploadTicket = { storage_path: string; token: string; max_bytes: number };
+type ImagePath = { storage_path: string; max_bytes: number };
 type SignedImageUrl = { signed_url: string; expires_in: number };
-export type IdeaImageAsset = SignedImageUrl & { position: number; storage_path: string };
-
-function storagePathFromSignedUrl(signedUrl: string, ideaId: string, position: number) {
-  const pathname = new URL(signedUrl).pathname;
-  const marker = "/storage/v1/object/sign/idea-images/";
-  const markerIndex = pathname.indexOf(marker);
-  if (markerIndex >= 0) return decodeURIComponent(pathname.slice(markerIndex + marker.length));
-  if (pathname.endsWith(`/__demo/images/${ideaId}/${position}`)) return `__demo/${ideaId}/${position}`;
-  throw new ApiError("画像情報を読み込めませんでした。", 0);
-}
+export type IdeaImageAsset = Omit<SignedImageUrl, "signed_url"> & { signed_url: string | null; position: number; storage_path: string };
 
 function requestMyIdeas(cursor: string | null = null, limit = 20) {
   return request<Page<Idea>>(`/api/ideas/mine/list?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
@@ -51,29 +42,49 @@ export const ideasApi = {
   closeRecruitment: (id: string) => request<Idea>(`/api/ideas/${id}`, "PATCH", { status: "closed" }),
   deleteIdea: (id: string) => request<void>(`/api/ideas/${id}`, "DELETE"),
   publishIdea: (ideaId: string) => request<Idea>(`/api/ideas/${ideaId}`, "PATCH", { status: "recruiting" }),
-  createImageUploadTicket: (ideaId: string, contentType: string) =>
-    request<ImageUploadTicket>(`/api/ideas/${ideaId}/images/upload-url`, "POST", { content_type: contentType }),
+  createImageUploadPath: (ideaId: string, contentType: string) =>
+    request<ImagePath>(`/api/ideas/${ideaId}/images/upload-path`, "POST", { content_type: contentType }),
   uploadIdeaImage: async (
     ideaId: string,
     file: File,
-    onPathAllocated?: (path: string) => void,
-    failureMessage = "画像をアップロードできませんでした。アイデアの下書きは保存されています。",
   ): Promise<string> => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) throw new ApiError("画像アップロードの準備ができていません。", 0);
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new ApiError("JPEG、PNG、WebP画像を選んでください", 415);
     if (file.size > 10 * 1024 * 1024) throw new ApiError("画像は1枚10MB以下にしてください", 413);
-    const ticket = await ideasApi.createImageUploadTicket(ideaId, file.type);
-    onPathAllocated?.(ticket.storage_path);
-    if (file.size > ticket.max_bytes) throw new ApiError("画像は10MB以下にしてください。", 413);
-    const { error } = await supabase.storage.from("idea-images").uploadToSignedUrl(ticket.storage_path, ticket.token, file, { contentType: file.type, upsert: false });
-    if (error) throw new ApiError(failureMessage, 0);
-    return ticket.storage_path;
+    const target = await ideasApi.createImageUploadPath(ideaId, file.type);
+    if (file.size > target.max_bytes) throw new ApiError("画像は10MB以下にしてください。", 413);
+    const { error } = await supabase.storage.from("idea-images").upload(target.storage_path, file, { contentType: file.type, upsert: false });
+    if (error) throw new ApiError("画像をアップロードできませんでした。ログイン状態と通信を確認してください。", 0);
+    return target.storage_path;
   },
-  ideaImageUrl: (ideaId: string, position: number) => request<SignedImageUrl>(`/api/ideas/${ideaId}/images/${position}/signed-url`),
+  ideaImagePath: (ideaId: string, position: number) => request<ImagePath>(`/api/ideas/${ideaId}/images/${position}/path`),
+  ideaImageUrl: async (ideaId: string, position: number): Promise<SignedImageUrl> => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) throw new ApiError("画像の読み込み準備ができていません。", 0);
+    const { storage_path } = await ideasApi.ideaImagePath(ideaId, position);
+    const { data, error } = await supabase.storage.from("idea-images").createSignedUrl(storage_path, 3600);
+    if (error || !data?.signedUrl) throw new ApiError("画像を読み込めませんでした。", 0);
+    return { signed_url: data.signedUrl, expires_in: 3600 };
+  },
   ideaImageAsset: async (ideaId: string, position: number): Promise<IdeaImageAsset> => {
-    const image = await request<SignedImageUrl>(`/api/ideas/${ideaId}/images/${position}/signed-url`);
-    return { ...image, position, storage_path: storagePathFromSignedUrl(image.signed_url, ideaId, position) };
+    const { storage_path } = await ideasApi.ideaImagePath(ideaId, position);
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return { signed_url: null, expires_in: 0, position, storage_path };
+    try {
+      const { data, error } = await supabase.storage.from("idea-images").createSignedUrl(storage_path, 3600);
+      return { signed_url: error ? null : data?.signedUrl ?? null, expires_in: 3600, position, storage_path };
+    } catch {
+      return { signed_url: null, expires_in: 0, position, storage_path };
+    }
+  },
+  deleteUnattachedIdeaImages: async (ideaId: string, paths: string[]) => {
+    if (!paths.length) return;
+    // A failed response can arrive after the update committed. Check the
+    // current references before deleting anything from Storage.
+    const idea = await ideasApi.idea(ideaId);
+    const attached = await Promise.all(idea.image_positions.map(async position => (await ideasApi.ideaImagePath(ideaId, position)).storage_path));
+    await ideasApi.deleteIdeaImageObjects(paths.filter(path => !attached.includes(path)));
   },
   deleteIdeaImageObjects: async (paths: string[]) => {
     const storagePaths = paths.filter(path => !path.startsWith("__demo/"));
