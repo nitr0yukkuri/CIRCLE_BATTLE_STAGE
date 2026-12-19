@@ -77,7 +77,7 @@ export type TeamMember = {
   role: string;
   joined_at: string;
 };
-export type TeamDetail = Team & { members: TeamMember[]; can_remove_decisions: boolean; can_generate_final_summary: boolean };
+export type TeamDetail = Team & { members: TeamMember[]; can_remove_decisions: boolean; can_generate_final_summary: boolean; can_delete_team: boolean };
 export type TeamFinalSummary = {
   status: "pending" | "ready" | "failed";
   text: string | null;

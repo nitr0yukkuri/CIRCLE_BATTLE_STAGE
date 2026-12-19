@@ -92,6 +92,7 @@ class TeamDetail(TeamSummary):
     members: list[TeamMember]
     can_remove_decisions: bool
     can_generate_final_summary: bool
+    can_delete_team: bool
 
 
 class LeaderTransfer(BaseModel):
@@ -707,7 +708,11 @@ def get_team(
     can_generate = connection.execute(
         "select spark_rls.can_generate_team_final_summary(%s) as allowed", (team_id,),
     ).fetchone()["allowed"]
-    return {**summary,"members":members,"can_remove_decisions":can_remove,"can_generate_final_summary":can_generate}
+    can_delete = connection.execute(
+        "select spark_rls.can_delete_team(%s) as allowed", (team_id,),
+    ).fetchone()["allowed"]
+    return {**summary,"members":members,"can_remove_decisions":can_remove,
+            "can_generate_final_summary":can_generate,"can_delete_team":can_delete}
 
 
 @router.post("/teams/{team_id}/leader", response_model=TeamDetail)
@@ -747,36 +752,29 @@ def leave_team(
     connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
     _lock_membership_change(connection, team_id)
-    team = _require_team_member(connection,team_id,user.id)
-    if team["leader_id"] == user.id:
-        others = connection.execute(
-            "select count(*)::int as n from public.team_members where team_id=%s and user_id<>%s and left_at is null",
-            (team_id, user.id),
-        ).fetchone()["n"]
-        if others:
-            if not body or not body.new_leader_public_id:
-                raise HTTPException(status_code=409, detail="退出前に次のリーダーを選択してください。")
-            transfer_leadership(team_id, LeaderTransfer(member_public_id=body.new_leader_public_id), user, connection)
-        else:
-            # The last member closes the group while retaining the archived idea.
-            connection.execute("update public.ideas set status='archived',visibility='team_only' where id=%s", (team["idea_id"],))
-            connection.execute("update public.recruitments set status='closed',updated_at=now() where team_id=%s and status='open'", (team_id,))
-            connection.execute("update public.team_members set left_at=now() where team_id=%s and user_id=%s and left_at is null", (team_id, user.id))
-            connection.execute("update public.teams set status='dissolved' where id=%s", (team_id,))
-            return
+    _require_team_member(connection,team_id,user.id)
+    can_delete = connection.execute(
+        "select spark_rls.can_delete_team(%s) as allowed", (team_id,),
+    ).fetchone()["allowed"]
+    if can_delete:
+        raise HTTPException(status_code=409, detail="アイデア投稿者とリーダーは退出できません。グループを削除してください。")
     connection.execute("update public.team_members set left_at=now() where team_id=%s and user_id=%s and left_at is null", (team_id,user.id))
 
 
+@router.delete("/teams/{team_id}", status_code=status.HTTP_204_NO_CONTENT)
 @router.post("/teams/{team_id}/dissolve", status_code=status.HTTP_204_NO_CONTENT)
-def dissolve_team(
+def delete_team(
     team_id: UUID,
     user: AuthenticatedUser = Depends(get_current_user),
     connection: Connection = Depends(get_authenticated_db_connection, scope="function"),
 ) -> None:
-    team = _require_team_member(connection,team_id,user.id,leader=True)
-    connection.execute("update public.ideas set status='archived',visibility='team_only' where id=%s", (team["idea_id"],))
-    connection.execute("update public.recruitments set status='closed',updated_at=now() where team_id=%s and status='open'", (team_id,))
-    connection.execute("update public.teams set status='dissolved' where id=%s", (team_id,))
+    result = connection.execute(
+        "select spark_rls.delete_team_as_owner(%s) as result", (team_id,),
+    ).fetchone()["result"]
+    if result == "not_found":
+        raise HTTPException(status_code=404, detail="Team not found")
+    if result != "deleted":
+        raise HTTPException(status_code=403, detail="グループを削除できるのはアイデア投稿者またはリーダーです。")
 
 
 @router.put("/teams/{team_id}/recruitment", response_model=TeamSummary)
