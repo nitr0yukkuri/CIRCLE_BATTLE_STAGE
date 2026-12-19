@@ -66,7 +66,12 @@ class HyperdriveConnections:
                     pass
             if isinstance(exc, dbapi.Error):
                 details = exc.args[0] if exc.args else None
-                raise DatabaseError(details.get("C") if isinstance(details, dict) else None) from exc
+                state = details.get("C") if isinstance(details, dict) else None
+                message = details.get("M", "") if isinstance(details, dict) else ""
+                # Hyperdrive reports its daily account quota via SQLSTATE 58000.
+                # Never expose the original database message to clients.
+                quota = state == "58000" and isinstance(message, str) and "usage limit for account exceeded" in message.lower()
+                raise DatabaseError(state, usage_limit_exceeded=quota) from exc
             raise
         finally:
             if connection is not None:

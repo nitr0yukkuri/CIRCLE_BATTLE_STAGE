@@ -1,6 +1,7 @@
 "use client";
 
 import { ApiError,sparkApi } from "@/lib/api";
+import { isDatabaseQuotaError } from "@/lib/query-polling";
 import type { Idea } from "@/lib/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft,Bell,Bookmark,Check,ChevronDown,ChevronRight,Copy,Heart,Home,Image as ImageIcon,LogOut,Megaphone,MessageCircle,Pencil,Plus,RefreshCw,Reply,Search,Send,Sparkles,Trash2,Upload,UserRound,UserRoundMinus,UserRoundPlus,UsersRound,X } from "lucide-react";
@@ -215,7 +216,9 @@ export function EmptyState({ title, detail }: { title: string; detail: string })
 }
 
 export function LoadErrorState({ title, error, onRetry, retrying = false }: { title: string; error?: unknown; onRetry: () => void; retrying?: boolean }) {
-  const guidance = error instanceof ApiError && error.status === 401
+  const guidance = isDatabaseQuotaError(error)
+    ? "データベースの1日の利用上限に達しました。日本時間の午前9時以降に再試行してください。"
+    : error instanceof ApiError && error.status === 401
     ? "ログインし直してから再度お試しください。"
     : error instanceof ApiError && error.status === 403
       ? "この情報を閲覧する権限を確認してください。"

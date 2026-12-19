@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { errorMessage, Icon } from "@/components/shared";
 import { teamsApi } from "@/lib/api/teams";
+import { pollingDelay } from "@/lib/query-polling";
 
 export function DecisionHistory({ teamId, canRemove }: {
   teamId: string; canRemove: boolean;
@@ -11,7 +12,7 @@ export function DecisionHistory({ teamId, canRemove }: {
   const queryKey = ["teams", teamId, "decisions"];
   const decisions = useQuery({
     queryKey, queryFn: () => teamsApi.teamDecisions(teamId),
-    enabled: Boolean(teamId), refetchInterval: 15_000,
+    enabled: Boolean(teamId), refetchInterval: query => pollingDelay(query.state.error, 60_000),
   });
   const remove = useMutation({
     mutationFn: teamsApi.removeTeamDecision,

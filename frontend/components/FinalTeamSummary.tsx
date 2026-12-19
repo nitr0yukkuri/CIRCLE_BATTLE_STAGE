@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { errorMessage, Icon } from "@/components/shared";
 import { teamsApi } from "@/lib/api/teams";
+import { pollingDelay } from "@/lib/query-polling";
 
 export function FinalTeamSummary({ teamId, active, canGenerate }: { teamId: string; active: boolean; canGenerate: boolean }) {
   const client = useQueryClient();
@@ -11,7 +12,7 @@ export function FinalTeamSummary({ teamId, active, canGenerate }: { teamId: stri
   const summaryKey = ["teams", teamId, "final-summary"];
   const summary = useQuery({
     queryKey: summaryKey, queryFn: () => teamsApi.finalSummary(teamId),
-    refetchInterval: query => query.state.data?.status === "pending" ? 5000 : false,
+    refetchInterval: query => query.state.data?.status === "pending" ? pollingDelay(query.state.error, 15_000) : false,
   });
   const generate = useMutation({
     mutationFn: () => teamsApi.createFinalSummary(teamId),

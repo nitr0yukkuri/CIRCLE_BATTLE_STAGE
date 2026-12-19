@@ -1,9 +1,11 @@
 import unittest
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from app.core.db_types import DatabaseError
 from app.core.hyperdrive import HyperdriveConnections
+from app.core.errors import database_exception_handler
 
 
 class PgError(Exception):
@@ -45,3 +47,24 @@ class HyperdriveTransactionTests(unittest.TestCase):
         self.connection.commit.assert_not_called()
         self.connection.rollback.assert_called_once()
         self.connection.close.assert_called_once()
+
+    def test_account_quota_is_reported_without_exposing_database_details(self):
+        self.cursor.execute.side_effect = PgError({
+            "C": "58000", "M": "Usage limit for account exceeded. Usage resets at 00:00 UTC.",
+        })
+        with self.assertRaises(DatabaseError) as caught:
+            with HyperdriveConnections(self.binding).connection() as connection:
+                connection.execute("select 1")
+        self.assertTrue(caught.exception.usage_limit_exceeded)
+        request = SimpleNamespace(state=SimpleNamespace(request_id="test"))
+        response = asyncio.run(database_exception_handler(request, caught.exception))
+        self.assertEqual(response.status_code, 503)
+        self.assertIn(b"database_quota_exceeded", response.body)
+        self.assertNotIn(b"Usage resets", response.body)
+
+    def test_other_system_errors_are_not_misclassified_as_quota(self):
+        self.cursor.execute.side_effect = PgError({"C": "58000", "M": "Internal error."})
+        with self.assertRaises(DatabaseError) as caught:
+            with HyperdriveConnections(self.binding).connection() as connection:
+                connection.execute("select 1")
+        self.assertFalse(caught.exception.usage_limit_exceeded)

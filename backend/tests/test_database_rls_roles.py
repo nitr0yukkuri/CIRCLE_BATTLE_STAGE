@@ -1,3 +1,4 @@
+import json
 import unittest
 from uuid import UUID
 
@@ -48,12 +49,19 @@ class RequestRlsRoleTests(unittest.TestCase):
     def test_authenticated_request_sets_claims_before_non_bypass_role(self):
         self._advance_dependency(get_authenticated_db_connection(self.user, self.connection))
         sql = [query for query, _ in self.connection.calls]
-        self.assertIn("SELECT set_config('request.jwt.claim.sub', %s, true)", sql)
+        self.assertIn("set_config('request.jwt.claim.sub', %s, true)", sql[0])
+        self.assertIn("set_config('request.jwt.claims', %s, true)", sql[0])
+        self.assertIn("set_config('request.jwt.claim.role', %s, true)", sql[0])
+        subject, claims, role = self.connection.calls[0][1]
+        self.assertEqual((subject, role), (str(self.user.id), "authenticated"))
+        self.assertEqual(json.loads(claims)["sub"], str(self.user.id))
         self.assertIn("SET LOCAL ROLE spark_api_authenticated", sql)
-        self.assertLess(sql.index("SELECT set_config('request.jwt.claims', %s, true)"), sql.index("SET LOCAL ROLE spark_api_authenticated"))
+        self.assertLess(0, sql.index("SET LOCAL ROLE spark_api_authenticated"))
 
     def test_optional_anonymous_request_uses_anon_role(self):
         self._advance_dependency(get_optional_db_connection(None, self.connection))
+        subject, claims, role = self.connection.calls[0][1]
+        self.assertEqual((subject, json.loads(claims), role), ("", {"role": "anon"}, "anon"))
         self.assertEqual(self.connection.calls[-1][0], "SET LOCAL ROLE spark_api_anon")
 
     def test_public_dependency_uses_anon_role(self):

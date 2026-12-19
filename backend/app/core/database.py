@@ -51,29 +51,18 @@ def create_database_pool(database_url: str) -> ConnectionPool:
 
 
 def _set_request_role(connection: Connection, user: AuthenticatedUser | None) -> None:
-    if user is None:
-        connection.execute(
-            "SELECT set_config('request.jwt.claim.sub', '', true)"
-        )
-        connection.execute(
-            "SELECT set_config('request.jwt.claims', %s, true)",
-            (json.dumps({"role": "anon"}),),
-        )
-        connection.execute("SELECT set_config('request.jwt.claim.role', 'anon', true)")
-        connection.execute(f"SET LOCAL ROLE {API_ROLE_ANON}")
-        return
-
-    claims = user.claims | {"sub": str(user.id), "role": "authenticated"}
+    role = "authenticated" if user else "anon"
+    subject = str(user.id) if user else ""
+    claims = (user.claims | {"sub": subject, "role": role}) if user else {"role": role}
+    # Set all transaction-local claims in one round trip. Keep the role switch
+    # separate so the claims are in place before any RLS-protected query runs.
     connection.execute(
-        "SELECT set_config('request.jwt.claim.sub', %s, true)",
-        (str(user.id),),
+        """SELECT set_config('request.jwt.claim.sub', %s, true),
+                  set_config('request.jwt.claims', %s, true),
+                  set_config('request.jwt.claim.role', %s, true)""",
+        (subject, json.dumps(claims), role),
     )
-    connection.execute(
-        "SELECT set_config('request.jwt.claims', %s, true)",
-        (json.dumps(claims),),
-    )
-    connection.execute("SELECT set_config('request.jwt.claim.role', 'authenticated', true)")
-    connection.execute(f"SET LOCAL ROLE {API_ROLE_AUTHENTICATED}")
+    connection.execute(f"SET LOCAL ROLE {API_ROLE_AUTHENTICATED if user else API_ROLE_ANON}")
 
 def worker_connections() -> ConnectionSource | None:
     env = worker_env()

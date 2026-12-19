@@ -40,6 +40,18 @@ const { GroupsScreen } = require("../screens/GroupsScreen.tsx");
 const { ApplicationsScreen } = require("../screens/ApplicationsScreen.tsx");
 const { NotificationsScreen } = require("../screens/NotificationsScreen.tsx");
 const { IdeaImageGallery } = require("../components/core.tsx");
+const { isDatabaseQuotaError, pollingDelay, shouldRetryQuery } = require("../lib/query-polling.ts");
+
+test("quota errors defer polling until the next UTC day and are not retried", () => {
+  const quota = { status: 503, code: "database_quota_exceeded" };
+  const now = Date.parse("2026-12-19T23:59:00Z");
+  assert.equal(isDatabaseQuotaError(quota), true);
+  assert.equal(pollingDelay(quota, 60_000, now), 65_000);
+  assert.equal(shouldRetryQuery(0, quota), false);
+  assert.equal(shouldRetryQuery(0, { status: 401 }), false);
+  assert.equal(shouldRetryQuery(0, { status: 500 }), true);
+  assert.equal(pollingDelay(new Error("offline"), 60_000, now), 300_000);
+});
 
 function render(component, state, seed = () => {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } });

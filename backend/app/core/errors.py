@@ -78,6 +78,11 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 async def database_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Map constraint violations to client errors instead of a blanket 500."""
+    if getattr(exc, "usage_limit_exceeded", False):
+        return _error_response(
+            request, status_code=503, code="database_quota_exceeded",
+            message="データベースの利用上限に達しました。時間をおいて再試行してください。",
+        )
     sqlstate = getattr(exc, "sqlstate", None)
     if sqlstate == "23505":
         return _error_response(request, status_code=409, code="conflict", message="The resource already exists")
