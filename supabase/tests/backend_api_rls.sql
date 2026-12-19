@@ -190,6 +190,22 @@ insert into public.team_final_summaries(team_id,generation_id,requested_by,statu
 values ('a5000000-0000-0000-0000-000000000001','a6000000-0000-0000-0000-000000000001','a3000000-0000-0000-0000-000000000001','pending');
 update public.team_final_summaries set status='ready',text='要約',provider='groq',completed_at=now()
 where team_id='a5000000-0000-0000-0000-000000000001';
+-- Regeneration keeps the previous result until a replacement succeeds.
+insert into public.team_final_summaries(team_id,generation_id,requested_by,status)
+values ('a5000000-0000-0000-0000-000000000001','a6000000-0000-0000-0000-000000000002','a3000000-0000-0000-0000-000000000001','pending')
+on conflict(team_id) do update set generation_id=excluded.generation_id,
+  requested_by=excluded.requested_by,status='pending',started_at=now()
+where public.team_final_summaries.status in ('ready','failed') or
+  (public.team_final_summaries.status='pending' and public.team_final_summaries.started_at < now()-interval '3 minutes');
+select pg_temp.assert_count((select count(*) from public.team_final_summaries
+  where status='pending' and text='要約' and provider='groq' and completed_at is not null), 1,
+  'regeneration keeps previous summary');
+update public.team_final_summaries
+set status=case when text is not null then 'ready' else 'failed' end
+where team_id='a5000000-0000-0000-0000-000000000001'
+  and generation_id='a6000000-0000-0000-0000-000000000002' and status='pending';
+select pg_temp.assert_count((select count(*) from public.team_final_summaries
+  where status='ready' and text='要約'), 1, 'failed regeneration restores previous summary');
 reset role;
 -- A leader can transfer leadership and then leave only their own membership.
 savepoint transfer_leave_test;
