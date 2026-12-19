@@ -103,7 +103,7 @@ export default function ConnectedPage() {
     {!bottomHidden && nav}
     {editingIdea && <section className="idea-edit-page">
       <Header title="投稿を編集" onBack={closeEditingIdea}/>
-      <div className="screen-scroll edit-idea-scroll"><PostScreen state={state} editingIdea={editingIdea} isSaving={updateIdeaMutation.isPending}
+      <div className="screen-scroll edit-idea-scroll"><PostScreen key={editingIdea.id} state={state} editingIdea={editingIdea} isSaving={updateIdeaMutation.isPending}
         onEditSave={values => updateIdeaMutation.mutate({ ideaId: editingIdea.id, ...values })}/></div>
     </section>}
     {toast && <div className="toast" role="status">{toast}</div>}
