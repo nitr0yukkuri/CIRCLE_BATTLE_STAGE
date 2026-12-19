@@ -16,9 +16,9 @@
 .team-idea-description h2, .team-idea-tags h2 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
 .team-idea-description p, .team-idea-tags > p { margin: 0; color: #4f535a; font-size: 15px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .team-idea-detail .tag-row { margin-top: 0; }
-.summary-heading { display: flex; align-items: center; gap: 11px; padding: 15px 1px 17px; }
-.summary-spark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: #eff1f9; color: #5969a7; }
-.summary-heading h2 { margin: 0 0 4px; font-size: 17px; }
+.summary-heading { display: flex; align-items: center; gap: 9px; padding: 15px 1px 17px; }
+.summary-spark { width: 25px; height: 25px; flex: 0 0 auto; display: grid; place-items: center; color: #5969a7; }
+.summary-heading h2 { min-width: 0; margin: 0; font-size: 17px; font-weight: 700; }
 .summary-heading p { margin: 0; color: #858991; font-size: 12px; }
 .summary-card { padding: 13px 14px; margin-bottom: 10px; border: 1px solid #e7e8eb; border-radius: 15px; background: white; }
 .summary-card h3 { margin: 0 0 8px; font-size: 14px; }
@@ -26,7 +26,8 @@
 .summary-card p { margin: 0; }
 .summary-card ul { margin: 0; padding-left: 17px; }
 .decision-history { margin: 0 0 20px; }
-.decision-history > h3 { margin: 0 0 6px; font-size: 16px; }
+.decision-history > h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+.decision-history > .muted-copy { margin: 0 0 14px; line-height: 1.6; }
 .decision-item h4 { margin: 0 0 4px; font-size: 15px; overflow-wrap: anywhere; }
 .decision-item small { color: #686c74; }
 .decision-item details { margin: 8px 0; font-size: 13px; color: #686c74; }
@@ -36,13 +37,15 @@
 .decision-actions button { border: 1px solid #d9dce2; border-radius: 9px; padding: 5px 10px; background: white; cursor: pointer; }
 .todo-row { display: flex; align-items: center; gap: 8px; margin-top: 9px; color: #686c74; font-size: 13px; }
 .todo-box { width: 14px; height: 14px; border: 1px solid #cfd2d7; border-radius: 4px; }
-.summary-refresh { display: block; margin: 12px auto; border: 0; background: transparent; color: #6a728f; font-size: 13px; }
+.summary-refresh { display: inline-flex; align-items: center; gap: 5px; margin: 0 0 0 auto; padding: 7px 0 7px 6px; flex: 0 0 auto; border: 0; background: transparent; color: #6a728f; font-size: 13px; white-space: nowrap; }
 .final-team-summary { margin: 22px 0; padding-top: 16px; border-top: 1px solid #dfe2e6; }
-.final-team-summary h3 { margin: 0 0 8px; font-size: 16px; }
+.final-team-summary h3 { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+.final-team-summary > .muted-copy { margin: 0 0 16px; line-height: 1.6; }
 .final-summary-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .summary-consent { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 14px; }
-.summary-generate { border: 0; border-radius: 20px; padding: 10px 16px; background: #171719; color: white; }
-.summary-generate:disabled { background: #d6d8dc; color: #62666d; }
+.summary-generate { width: 100%; }
+.summary-generate:disabled { background: #d6d8dc; color: #62666d; box-shadow: none; cursor: wait; transform: none; }
+.summary-generate:disabled:hover { background: #d6d8dc; transform: none; }
 .team-leave { border-top: 1px solid #dfe2e6; padding-top: 16px; }
 .team-leave label { display: grid; gap: 6px; margin: 10px 0; font-size: 14px; }
 .team-leave select { padding: 8px; border: 1px solid #d9dce2; border-radius: 8px; }
