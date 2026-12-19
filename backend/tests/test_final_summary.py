@@ -123,18 +123,38 @@ class FinalSummaryTest(unittest.TestCase):
             self.assertEqual(error.exception.status_code, 409)
             generate.assert_not_called()
 
-    def test_leader_cannot_leave_without_selecting_successor(self):
+    def test_leader_cannot_leave_even_when_selecting_successor(self):
         connection = MagicMock()
-        connection.execute.return_value.fetchone.return_value = {"n": 1}
+        connection.execute.return_value.fetchone.return_value = {"allowed": True}
         with patch.object(teams, "_lock_membership_change"), \
              patch.object(teams, "_require_team_member", return_value={"leader_id": USER.id}):
             with self.assertRaises(HTTPException) as error:
+                teams.leave_team(TEAM, teams.LeaveTeamRequest(new_leader_public_id=UUID(int=2)), USER, connection)
+            self.assertEqual(error.exception.status_code, 409)
+        self.assertIn("can_delete_team", connection.execute.call_args.args[0])
+
+    def test_creator_cannot_leave_after_leadership_transfer(self):
+        connection = MagicMock()
+        connection.execute.return_value.fetchone.return_value = {"allowed": True}
+        with patch.object(teams, "_lock_membership_change"), \
+             patch.object(teams, "_require_team_member", return_value={"leader_id": UUID(int=1)}):
+            with self.assertRaises(HTTPException) as error:
                 teams.leave_team(TEAM, None, USER, connection)
             self.assertEqual(error.exception.status_code, 409)
-        self.assertEqual(connection.execute.call_count, 1)
+
+    def test_only_owner_or_leader_can_delete_team(self):
+        connection = MagicMock()
+        for result, expected in [("forbidden", 403), ("not_found", 404)]:
+            connection.execute.return_value.fetchone.return_value = {"result": result}
+            with self.assertRaises(HTTPException) as error:
+                teams.delete_team(TEAM, USER, connection)
+            self.assertEqual(error.exception.status_code, expected)
+        connection.execute.return_value.fetchone.return_value = {"result": "deleted"}
+        teams.delete_team(TEAM, USER, connection)
 
     def test_member_leaves_only_as_self(self):
         connection = MagicMock()
+        connection.execute.return_value.fetchone.return_value = {"allowed": False}
         with patch.object(teams, "_lock_membership_change"), \
              patch.object(teams, "_require_team_member", return_value={"leader_id": UUID(int=1)}):
             teams.leave_team(TEAM, None, USER, connection)

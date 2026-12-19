@@ -466,7 +466,7 @@ def delete_idea(
     if result == "not_found":
         raise HTTPException(status_code=404, detail="Idea not found")
     if result != "deleted":
-        raise HTTPException(status_code=403, detail="Only the current team leader can delete this idea")
+        raise HTTPException(status_code=403, detail="削除できるのはアイデア投稿者またはグループリーダーです。")
 
 
 @router.get("/mine/list", response_model=IdeaPage)

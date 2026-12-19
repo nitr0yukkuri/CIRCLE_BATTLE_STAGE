@@ -8,8 +8,8 @@ export const teamsApi = {
   team: (teamId: string) => request<TeamDetail>(`/api/teams/${teamId}`),
   finalSummary: (teamId: string) => request<TeamFinalSummary | null>(`/api/teams/${teamId}/final-summary`),
   createFinalSummary: (teamId: string) => request<TeamFinalSummary>(`/api/teams/${teamId}/final-summary`, "POST"),
-  leaveTeam: (teamId: string, newLeaderPublicId?: string) =>
-    request<void>(`/api/teams/${teamId}/leave`, "POST", { new_leader_public_id: newLeaderPublicId ?? null }),
+  leaveTeam: (teamId: string) => request<void>(`/api/teams/${teamId}/leave`, "POST"),
+  deleteTeam: (teamId: string) => request<void>(`/api/teams/${teamId}`, "DELETE"),
   teamDecisions: (teamId: string) => request<TeamDecision[]>(`/api/teams/${teamId}/decisions`),
   createTeamDecision: (teamId: string, title: string, body: string) =>
     request<TeamDecision>(`/api/teams/${teamId}/decisions`, "POST", { title, body }),
