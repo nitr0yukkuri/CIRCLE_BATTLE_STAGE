@@ -56,7 +56,6 @@ class FinalSummaryTest(unittest.TestCase):
              patch.object(ai, "run_as_service_role", side_effect=lambda conn: nullcontext(conn)), \
              patch.object(ai, "_team_context", return_value="{}"), \
              patch.object(ai, "_require_summary_author"), \
-             patch.object(ai, "reserve_daily_request", return_value=True), \
              patch.object(ai, "_circuit_open", return_value=False), \
              patch.object(ai, "_record_result") as record, \
              patch.object(ai, "request_completion", side_effect=[failure, ('{"text":"決定事項"}', None)]) as complete:
@@ -64,18 +63,14 @@ class FinalSummaryTest(unittest.TestCase):
         self.assertEqual([call.args[0] for call in complete.call_args_list], ["gemini", "groq"])
         self.assertEqual([call.args[-1] for call in record.call_args_list], [False, True])
 
-    def test_no_call_without_author_or_quota(self):
-        for failure in ("author", "quota"):
-            with self.subTest(failure=failure), \
-                 patch.object(ai, "get_settings", return_value=self.settings), \
-                 patch.object(ai, "user_scoped_connection", return_value=nullcontext(MagicMock())), \
-                 patch.object(ai, "_team_context", side_effect=HTTPException(403) if failure == "author" else None,
-                              return_value="{}"), \
-                 patch.object(ai, "reserve_daily_request", return_value=False), \
-                 patch.object(ai, "request_completion") as complete:
-                with self.assertRaises(HTTPException):
-                    ai._generate_summary(object(), USER, TEAM)
-                complete.assert_not_called()
+    def test_no_call_without_author(self):
+        with patch.object(ai, "get_settings", return_value=self.settings), \
+             patch.object(ai, "user_scoped_connection", return_value=nullcontext(MagicMock())), \
+             patch.object(ai, "_team_context", side_effect=HTTPException(403)), \
+             patch.object(ai, "request_completion") as complete:
+            with self.assertRaises(HTTPException):
+                ai._generate_summary(object(), USER, TEAM)
+            complete.assert_not_called()
 
     def test_summary_author_check_rejects_other_members(self):
         connection = MagicMock()
@@ -88,13 +83,44 @@ class FinalSummaryTest(unittest.TestCase):
         with patch.object(ai, "_require_team_member"):
             ai._require_summary_author(connection, TEAM, USER.id)
 
-    def test_existing_summary_does_not_call_ai(self):
-        saved = {"status": "ready", "text": "保存済み", "provider": "gemini", "completed_at": None}
+    def test_saved_summary_can_be_regenerated(self):
+        connection = MagicMock()
+        saved = {"status": "ready", "text": "更新済み", "provider": "gemini", "completed_at": None}
+        connection.execute.return_value.fetchone.side_effect = [{"generation_id": UUID(int=1)}, saved]
         with patch.object(ai, "get_connection_source", return_value=object()), \
-             patch.object(ai, "user_scoped_connection", return_value=nullcontext(MagicMock())), \
-             patch.object(ai, "_require_summary_author"), patch.object(ai, "_saved_summary", return_value=saved), \
-             patch.object(ai, "_generate_summary") as generate:
+             patch.object(ai, "user_scoped_connection", return_value=nullcontext(connection)), \
+             patch.object(ai, "_require_summary_author"), \
+             patch.object(ai, "_generate_summary", return_value=("更新済み", "gemini")) as generate:
             self.assertEqual(ai.create_final_summary(TEAM, object(), USER), saved)
+            generate.assert_called_once()
+        claim_sql = connection.execute.call_args_list[0].args[0]
+        self.assertIn("status in ('ready','failed')", claim_sql)
+        self.assertNotIn("text=null", claim_sql)
+
+    def test_failed_regeneration_preserves_previous_summary(self):
+        connection = MagicMock()
+        connection.execute.return_value.fetchone.return_value = {"generation_id": UUID(int=1)}
+        with patch.object(ai, "get_connection_source", return_value=object()), \
+             patch.object(ai, "user_scoped_connection", return_value=nullcontext(connection)), \
+             patch.object(ai, "_require_summary_author"), \
+             patch.object(ai, "_generate_summary", side_effect=HTTPException(503)):
+            with self.assertRaises(HTTPException):
+                ai.create_final_summary(TEAM, object(), USER)
+        recovery_sql = connection.execute.call_args_list[1].args[0]
+        self.assertIn("when text is not null then 'ready'", recovery_sql)
+        self.assertIn("generation_id=%s", recovery_sql)
+
+    def test_concurrent_generation_is_rejected(self):
+        connection = MagicMock()
+        connection.execute.return_value.fetchone.return_value = None
+        with patch.object(ai, "get_connection_source", return_value=object()), \
+             patch.object(ai, "user_scoped_connection", return_value=nullcontext(connection)), \
+             patch.object(ai, "_require_summary_author"), \
+             patch.object(ai, "_saved_summary", return_value={"status": "pending"}), \
+             patch.object(ai, "_generate_summary") as generate:
+            with self.assertRaises(HTTPException) as error:
+                ai.create_final_summary(TEAM, object(), USER)
+            self.assertEqual(error.exception.status_code, 409)
             generate.assert_not_called()
 
     def test_leader_cannot_leave_without_selecting_successor(self):

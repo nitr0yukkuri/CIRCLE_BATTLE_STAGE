@@ -83,6 +83,7 @@ export type TeamFinalSummary = {
   text: string | null;
   provider: string | null;
   completed_at: string | null;
+  started_at?: string | null;
 };
 export type TeamDecision = {
   id: string;
